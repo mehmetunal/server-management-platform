@@ -89,4 +89,39 @@ public class DatabaseAccessLiveSqlServerTests
             await process.WaitForExitAsync(TestContext.Current.CancellationToken);
         }
     }
+
+    [Fact]
+    public async Task Memory_limit_is_applied_without_restart_and_rejects_values_above_physical_memory()
+    {
+        Assert.SkipWhen(Container is null || SaPassword is null, "SM_TEST_MSSQL_* tanımlı değil.");
+        DatabaseAccessRequest Memory(int? megabytes) =>
+            Request(DatabaseShortcut.MemoryLimit, "unused") with { TargetUser = null, DatabaseName = null, MaxMemoryMegabytes = megabytes };
+        try
+        {
+            var before = await RunAsync(Memory(null), null);
+            Assert.True(before.ExitCode == 0, before.Stderr);
+            var status = DatabaseAccessSql.ParseMemory(before.Stdout);
+            Assert.NotNull(status);
+
+            var set = await RunAsync(Memory(2048), null);
+            Assert.True(set.ExitCode == 0, set.Stderr);
+            Assert.Equal(2048, DatabaseAccessSql.ParseMemory(set.Stdout)!.MaxServerMemory);
+
+            // Sunucunun gördüğü bellekten fazlası reddedilir ve değer değişmez.
+            var tooHigh = await RunAsync(Memory((int)Math.Min(status.PhysicalMemory + 4096, DatabaseAccessRules.MaxSqlServerMemoryMegabytes)), null);
+            Assert.NotEqual(0, tooHigh.ExitCode);
+            Assert.Contains("çok yakın", tooHigh.Stderr + tooHigh.Stdout, StringComparison.Ordinal);
+            Assert.Equal(2048, DatabaseAccessSql.ParseMemory((await RunAsync(Memory(null), null)).Stdout)!.MaxServerMemory);
+        }
+        finally
+        {
+            // Test container'ını varsayılana döndür (sınır yok).
+            var reset = new ProcessStartInfo("docker") { RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (var arg in new[] { "exec", "-e", "SQLCMDPASSWORD=" + SaPassword, Container!, "/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "localhost", "-U", "sa", "-Q",
+                         "EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'max server memory (MB)', 2147483647; RECONFIGURE;" })
+                reset.ArgumentList.Add(arg);
+            using var process = Process.Start(reset)!;
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+    }
 }

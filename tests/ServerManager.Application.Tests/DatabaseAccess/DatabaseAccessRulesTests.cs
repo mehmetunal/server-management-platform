@@ -113,6 +113,7 @@ internal sealed class DatabaseAccessRequestBuilder
     public string? TargetHost { get; set; }
     public string? DatabaseName { get; set; } = "game_tavla";
     public DatabaseAccessLevel AccessLevel { get; set; } = DatabaseAccessLevel.ReadWrite;
+    public int? MaxMemoryMegabytes { get; set; }
 
     public DatabaseAccessRequest Build() => new()
     {
@@ -125,6 +126,7 @@ internal sealed class DatabaseAccessRequestBuilder
         TargetUser = TargetUser,
         TargetHost = TargetHost,
         DatabaseName = DatabaseName,
-        AccessLevel = AccessLevel
+        AccessLevel = AccessLevel,
+        MaxMemoryMegabytes = MaxMemoryMegabytes
     };
 }

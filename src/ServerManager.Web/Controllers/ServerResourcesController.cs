@@ -100,7 +100,8 @@ public class ServerResourcesController : Controller
             Overview = result.Data!,
             CanManageProcesses = User.HasPermission(Permissions.SystemManage),
             CanViewDocker = canViewDocker,
-            CanCleanup = User.HasPermission(Permissions.ServerCleanup)
+            CanCleanup = User.HasPermission(Permissions.ServerCleanup),
+            CanManageDatabases = User.HasPermission(Permissions.DatabaseUsers)
         });
     }
 

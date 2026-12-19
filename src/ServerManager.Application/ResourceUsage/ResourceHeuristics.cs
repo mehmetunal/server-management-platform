@@ -22,10 +22,17 @@ public enum FindingAction
     Io,
     Processes,
     Containers,
-    Cleanup
+    Cleanup,
+
+    /// <summary>Sayfadaki "Bellek ayarları" bölümü.</summary>
+    MemorySettings,
+
+    /// <summary>Veritabanları sekmesindeki SQL Server bellek sınırı kısayolu (<see cref="ResourceFinding.Target"/> = container).</summary>
+    SqlServerMemory
 }
 
-public sealed record ResourceFinding(FindingSeverity Severity, string Title, string Detail, FindingAction Action = FindingAction.None);
+/// <param name="Target">Eylemin hedefi (ör. container adı); yoksa null.</param>
+public sealed record ResourceFinding(FindingSeverity Severity, string Title, string Detail, FindingAction Action = FindingAction.None, string? Target = null);
 
 /// <summary>"Neden yavaş?" paneli: basit eşiklerle Türkçe açıklamalı bulgular üretir.</summary>
 public static class ResourceHeuristics
@@ -34,6 +41,13 @@ public static class ResourceHeuristics
     public const double LoadCriticalPerCore = 2.0;
     public const double MemoryAvailableWarningPercent = 10;
     public const double MemoryAvailableCriticalPercent = 5;
+
+    /// <summary>Server GC uyarısı en az bu kadar .NET container'ı ve çekirdek olduğunda çıkar (az çekirdekte fark küçüktür).</summary>
+    public const int ServerGcContainerThreshold = 3;
+    public const int ServerGcCoreThreshold = 4;
+
+    /// <summary>Server GC'li .NET container'ları toplam belleğin bu oranını aşarsa uyarı, altında bilgi.</summary>
+    public const double ServerGcWarningSharePercent = 15;
     public const double SwapWarningPercent = 50;
     public const double SwapCriticalPercent = 80;
     public const long SwapMinimumKilobytes = 64 * 1024;
@@ -62,6 +76,7 @@ public static class ResourceHeuristics
         Processes(processes, findings);
         Oom(snapshot, findings);
         Containers(containers, findings);
+        MemorySettings(snapshot, containers, findings);
 
         if (findings.Count == 0)
         {
@@ -211,6 +226,49 @@ public static class ResourceHeuristics
                 $"Container belleğinin %{Number(container.Stats.MemoryPercent)} kadarını ({ByteSize.Format(container.Stats.MemoryUsageBytes)} / {ByteSize.Format(container.Stats.MemoryLimitBytes)}) kullanıyor; limit aşılırsa OOM ile yeniden başlar.",
                 FindingAction.Containers));
         }
+    }
+
+    /// <summary>
+    /// Sınırsız SQL Server (belleği ~%80'e kadar büyütür, geri vermez) ve çok sayıda Server GC'li .NET container'ı
+    /// (her çekirdek için ayrı heap; düşük trafikte gereksiz bellek tutar).
+    /// </summary>
+    private static void MemorySettings(ResourceSnapshot snapshot, IReadOnlyList<ContainerUsage>? containers, List<ResourceFinding> findings)
+    {
+        if (containers is null)
+            return;
+
+        var totalKilobytes = snapshot.Memory?.TotalKilobytes ?? 0;
+        foreach (var sql in containers.Where(c => c.Profile is { IsSqlServer: true, SqlServerCapped: false }).Take(3))
+        {
+            var ceiling = totalKilobytes > 0
+                ? $" Linux'ta varsayılan tavan belleğin ~%80'i: bu sunucuda yaklaşık {Kilobytes((long)(totalKilobytes * ContainerMemoryRules.SqlServerDefaultShare))}."
+                : string.Empty;
+            var suggestion = totalKilobytes > 0
+                ? $" Önerilen sınır: {ContainerMemoryRules.RecommendedSqlServerMegabytes(totalKilobytes, sql.Stats.MemoryUsageBytes).ToString(CultureInfo.InvariantCulture)} MB."
+                : string.Empty;
+            findings.Add(new ResourceFinding(FindingSeverity.Warning, $"{sql.Name}: SQL Server'ın bellek sınırı yok",
+                $"Şu an {ByteSize.Format(sql.Stats.MemoryUsageBytes)} kullanıyor. SQL Server veriyi önbellekte tutmak için belleği zamanla büyütür ve geri vermez.{ceiling}{suggestion} " +
+                "Veritabanları sekmesindeki \"SQL Server bellek sınırı\" kısayolu yeniden başlatmadan uygular (max server memory). " +
+                "Daha önce bu yolla sınır koyduysanız bu uyarıyı yok sayın; kısayol mevcut değeri gösterir.",
+                FindingAction.SqlServerMemory, sql.Name));
+        }
+
+        if (snapshot.CpuCores is not >= ServerGcCoreThreshold)
+            return;
+
+        var heavy = containers.Where(c => c.Profile is { IsDotnet: true, UsesServerGc: true, HasGcMemoryTuning: false }).ToList();
+        if (heavy.Count < ServerGcContainerThreshold)
+            return;
+
+        var total = heavy.Sum(c => c.Stats.MemoryUsageBytes);
+        var share = totalKilobytes > 0 ? total * 100d / (totalKilobytes * 1024) : 0;
+        findings.Add(new ResourceFinding(
+            share >= ServerGcWarningSharePercent ? FindingSeverity.Warning : FindingSeverity.Info,
+            $"{heavy.Count.ToString(CultureInfo.InvariantCulture)} .NET container'ı Server GC ile çalışıyor",
+            $"Toplam {ByteSize.Format(total)} kullanıyorlar. ASP.NET Core varsayılan olarak her çekirdek ({snapshot.CpuCores.Value.ToString(CultureInfo.InvariantCulture)}) için ayrı bellek bölgesi açar. " +
+            $"Trafiği düşük API'lerde ortam değişkenlerine {ContainerMemoryRules.RecommendedGcSetting} eklemek belleği genellikle %30-50 azaltır; " +
+            "ayar yeniden deploy ile geçerli olur. Hangi container'lar olduğu \"Bellek ayarları\" bölümünde.",
+            FindingAction.MemorySettings));
     }
 
     private static string Number(double value) => value.ToString("0.#", Turkish);

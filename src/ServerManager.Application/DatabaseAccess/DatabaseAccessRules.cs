@@ -11,6 +11,17 @@ public static partial class DatabaseAccessRules
 {
     public const int MaxPasswordLength = 256;
 
+    /// <summary>SQL Server'ın "sınır yok" değeri (max server memory varsayılanı).</summary>
+    public const long SqlServerUnlimitedMemory = 2147483647;
+
+    /// <summary>Kısayolla verilebilecek en küçük SQL Server bellek tavanı; altı sunucuyu kullanılamaz hale getirir.</summary>
+    public const int MinSqlServerMemoryMegabytes = 1024;
+
+    public const int MaxSqlServerMemoryMegabytes = 4 * 1024 * 1024;
+
+    /// <summary>İşletim sistemi için SQL Server'ın gördüğü bellekten en az bu kadarı boş bırakılır (sunucuda da kontrol edilir).</summary>
+    public const int SqlServerOsReserveMegabytes = 1024;
+
     public static readonly IReadOnlyList<BackupDatabaseEngine> SupportedEngines =
         [BackupDatabaseEngine.SqlServer, BackupDatabaseEngine.PostgreSql, BackupDatabaseEngine.MySql];
 
@@ -41,9 +52,13 @@ public static partial class DatabaseAccessRules
 
     public static bool IsSystemDatabase(string? value) => value is not null && SystemDatabases.Contains(value);
 
-    public static bool NeedsTargetUser(DatabaseShortcut shortcut) => shortcut != DatabaseShortcut.ListLogins;
+    public static bool NeedsTargetUser(DatabaseShortcut shortcut) => shortcut is not (DatabaseShortcut.ListLogins or DatabaseShortcut.MemoryLimit);
 
-    public static bool ChangesState(DatabaseShortcut shortcut) => shortcut != DatabaseShortcut.ListLogins;
+    public static bool ChangesState(DatabaseShortcut shortcut) => shortcut is not (DatabaseShortcut.ListLogins or DatabaseShortcut.MemoryLimit);
+
+    /// <summary>Durumu değiştiren istek mi (bellek kısayolu değer verilmezse yalnızca okur).</summary>
+    public static bool ChangesState(DatabaseAccessRequest request) =>
+        ChangesState(request.Shortcut) || request is { Shortcut: DatabaseShortcut.MemoryLimit, MaxMemoryMegabytes: not null };
 
     public static bool GeneratesPassword(DatabaseShortcut shortcut) =>
         shortcut is DatabaseShortcut.CreateUser or DatabaseShortcut.ResetPassword;
@@ -90,6 +105,12 @@ public static partial class DatabaseAccessRules
                 if (!Enum.IsDefined(request.AccessLevel))
                     return "Geçersiz yetki seviyesi.";
                 break;
+            case DatabaseShortcut.MemoryLimit:
+                if (request.Engine != BackupDatabaseEngine.SqlServer)
+                    return "Bellek sınırı kısayolu yalnızca SQL Server içindir.";
+                if (request.MaxMemoryMegabytes is { } mb && (mb < MinSqlServerMemoryMegabytes || mb > MaxSqlServerMemoryMegabytes))
+                    return $"Bellek sınırı {MinSqlServerMemoryMegabytes} MB ile {MaxSqlServerMemoryMegabytes} MB arasında olmalı.";
+                break;
             case DatabaseShortcut.DisableLogin:
                 if (string.Equals(request.TargetUser, request.AdminUser, StringComparison.OrdinalIgnoreCase))
                     return "Bağlandığınız yönetici hesabını kapatamazsınız; önce başka bir yönetici hesabıyla bağlanın (aksi halde erişiminiz kilitlenir).";
@@ -109,6 +130,7 @@ public static partial class DatabaseAccessRules
         DatabaseShortcut.ResetPassword => "Parola yenile",
         DatabaseShortcut.DisableLogin => "Girişi kapat",
         DatabaseShortcut.EnableLogin => "Girişi aç",
+        DatabaseShortcut.MemoryLimit => "SQL Server bellek sınırı",
         _ => shortcut.ToString()
     };
 

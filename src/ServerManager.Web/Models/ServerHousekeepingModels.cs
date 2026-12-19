@@ -49,6 +49,9 @@ public sealed class ServerResourcesPanelModel
     public bool CanViewDocker { get; init; }
 
     public bool CanCleanup { get; init; }
+
+    /// <summary>Veritabanı kısayolları (SQL Server bellek sınırı) açılabilir mi.</summary>
+    public bool CanManageDatabases { get; init; }
 }
 
 /// <summary>Kaynak Kullanımı sayfasındaki "en çok CPU / RAM" tabloları.</summary>

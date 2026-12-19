@@ -44,7 +44,7 @@ public sealed class ResourceUsageService : IResourceUsageService
         if (facts.Data.Containers is { } rows)
         {
             var context = await PanelResourceContextLoader.LoadAsync(_deployments, _services, serverId, cancellationToken);
-            containers = MapContainers(rows, context);
+            containers = MapContainers(rows, context, facts.Data.MemoryProfiles);
         }
 
         return ServiceResult<ResourceOverview>.Success(Build(facts.Data, containers, includeDocker, _timeProvider.GetUtcNow().UtcDateTime));
@@ -63,15 +63,22 @@ public sealed class ResourceUsageService : IResourceUsageService
         return await _inspector.ScanDiskAsync(connection.Data.Context, normalized, cancellationToken);
     }
 
-    internal static IReadOnlyList<ContainerUsage> MapContainers(IReadOnlyList<ContainerUsageFact> rows, PanelResourceContext context) =>
-        rows.Select(row =>
+    internal static IReadOnlyList<ContainerUsage> MapContainers(
+        IReadOnlyList<ContainerUsageFact> rows, PanelResourceContext context, IReadOnlyList<ContainerMemoryProfile>? profiles = null)
+    {
+        var byName = (profiles ?? [])
+            .GroupBy(p => p.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        return rows.Select(row =>
             {
                 row.Labels.TryGetValue(PanelOwnership.ComposeProjectLabel, out var compose);
-                return new ContainerUsage(row.Stats, PanelOwnership.Resolve(row.Stats.Name, row.Labels, context), string.IsNullOrEmpty(compose) ? null : compose);
+                byName.TryGetValue(row.Stats.Name, out var profile);
+                return new ContainerUsage(row.Stats, PanelOwnership.Resolve(row.Stats.Name, row.Labels, context), string.IsNullOrEmpty(compose) ? null : compose, profile);
             })
             .OrderByDescending(c => c.Stats.CpuPercent)
             .ThenByDescending(c => c.Stats.MemoryUsageBytes)
             .ToList();
+    }
 
     internal static ResourceOverview Build(ResourceFacts facts, IReadOnlyList<ContainerUsage>? containers, bool includeDocker, DateTime collectedAt) =>
         new()

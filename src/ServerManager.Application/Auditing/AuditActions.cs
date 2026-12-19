@@ -133,6 +133,7 @@ public static class AuditActions
     public const string DatabasePasswordReset = "database.password_reset";
     public const string DatabaseLoginDisable = "database.login_disable";
     public const string DatabaseLoginEnable = "database.login_enable";
+    public const string DatabaseMemoryLimit = "database.memory_limit";
 
     public const string ServerGroupCreate = "server_group.create";
     public const string ServerGroupUpdate = "server_group.update";
@@ -277,6 +278,7 @@ public static class AuditActions
         [DatabasePasswordReset] = "Veritabanı parolası yenileme",
         [DatabaseLoginDisable] = "Veritabanı girişini kapatma",
         [DatabaseLoginEnable] = "Veritabanı girişini açma",
+        [DatabaseMemoryLimit] = "SQL Server bellek sınırı",
         [ServerGroupCreate] = "Sunucu grubu ekleme",
         [ServerGroupUpdate] = "Sunucu grubu güncelleme",
         [ServerGroupDelete] = "Sunucu grubu silme",

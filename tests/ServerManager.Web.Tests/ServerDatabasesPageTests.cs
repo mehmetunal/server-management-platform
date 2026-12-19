@@ -97,4 +97,50 @@ public sealed class ServerDatabasesPageTests(ServerManagerWebFactory factory)
         Assert.DoesNotContain("Posted-Admin-Secret-1", html);
         Assert.Contains("Kullanıcı adı geçersiz", html);
     }
+
+    [Fact]
+    public async Task Memory_limit_shortcut_is_sql_server_only_and_prefills_the_recommendation()
+    {
+        var serverId = await SeedServerAsync();
+        using var client = factory.CreateTestClient();
+        await client.LoginAsync(ServerManagerWebFactory.AdminEmail, ServerManagerWebFactory.AdminPassword, Ct);
+
+        using var response = await client.GetAsync(
+            $"/ServerDatabases/Index/{serverId}?Shortcut=MemoryLimit&Engine=PostgreSql&ContainerName=mssql-iokfme&MaxMemoryMegabytes=4608", Ct);
+        var html = await response.Content.ReadAsStringAsync(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("value=\"4608\"", html);
+        Assert.Contains("value=\"SqlServer\"", html);
+        Assert.DoesNotContain("value=\"PostgreSql\"", html);
+        Assert.Contains("name=\"Confirm\"", html);
+    }
+
+    [Fact]
+    public async Task Setting_memory_limit_without_confirmation_is_refused_before_reaching_the_server()
+    {
+        var serverId = await SeedServerAsync();
+        using var client = factory.CreateTestClient();
+        await client.LoginAsync(ServerManagerWebFactory.AdminEmail, ServerManagerWebFactory.AdminPassword, Ct);
+        var token = await client.GetAntiforgeryTokenAsync($"/ServerDatabases/Index/{serverId}", Ct);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/ServerDatabases/Execute/{serverId}")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Shortcut"] = "MemoryLimit",
+                ["Engine"] = "SqlServer",
+                ["AdminUser"] = "mehmet_admin",
+                ["AdminPassword"] = "Posted-Admin-Secret-2",
+                ["MaxMemoryMegabytes"] = "4608"
+            })
+        };
+        request.Headers.Add(HttpClientAuthExtensions.AntiforgeryHeader, token);
+        using var response = await client.SendAsync(request, Ct);
+        var html = await response.Content.ReadAsStringAsync(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("onay kutusunu", html);
+        Assert.DoesNotContain("Posted-Admin-Secret-2", html);
+    }
 }

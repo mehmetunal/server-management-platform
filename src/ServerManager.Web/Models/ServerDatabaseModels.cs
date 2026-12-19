@@ -33,11 +33,19 @@ public sealed class DatabaseShortcutForm
 
     public DatabaseAccessLevel AccessLevel { get; set; } = DatabaseAccessLevel.ReadWrite;
 
+    /// <summary>SQL Server bellek sınırı (MB); boşsa yalnızca mevcut durum okunur.</summary>
+    [Range(DatabaseAccessRules.MinSqlServerMemoryMegabytes, DatabaseAccessRules.MaxSqlServerMemoryMegabytes)]
+    public int? MaxMemoryMegabytes { get; set; }
+
     /// <summary>Parola yenileme ve girişi kapatma geri alınması zor işlemlerdir; açık onay istenir.</summary>
     public bool Confirm { get; set; }
 
     public static bool NeedsConfirmation(DatabaseShortcut shortcut) =>
         shortcut is DatabaseShortcut.ResetPassword or DatabaseShortcut.DisableLogin;
+
+    /// <summary>Bu gönderim onay ister mi: parola yenileme, girişi kapatma ve değer verilmiş bellek sınırı.</summary>
+    public bool RequiresConfirmation =>
+        NeedsConfirmation(Shortcut) || (Shortcut == DatabaseShortcut.MemoryLimit && MaxMemoryMegabytes is not null);
 
     public DatabaseAccessRequest ToRequest(Guid serverId) => new()
     {
@@ -50,7 +58,8 @@ public sealed class DatabaseShortcutForm
         TargetUser = TargetUser,
         TargetHost = TargetHost,
         DatabaseName = DatabaseName,
-        AccessLevel = AccessLevel
+        AccessLevel = AccessLevel,
+        MaxMemoryMegabytes = MaxMemoryMegabytes
     };
 }
 

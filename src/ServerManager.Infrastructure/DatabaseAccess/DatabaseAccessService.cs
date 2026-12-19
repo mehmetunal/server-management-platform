@@ -69,7 +69,7 @@ public sealed class DatabaseAccessService : IDatabaseAccessService
             cancellationToken);
 
         var result = Interpret(request, run, password, secrets);
-        if (DatabaseAccessRules.ChangesState(request.Shortcut))
+        if (DatabaseAccessRules.ChangesState(request))
             await AuditAsync(request, connection.Data.ServerName, result, cancellationToken);
 
         if (!result.IsSuccess)
@@ -101,6 +101,19 @@ public sealed class DatabaseAccessService : IDatabaseAccessService
 
         if (!stdout.Contains(DatabaseAccessSql.OkMarker, StringComparison.Ordinal))
             return ServiceResult<DatabaseAccessResult>.Failure("Veritabanı işlemi doğrulanamadı; işlem tamamlanmamış olabilir. Kullanıcı listesini kontrol edin.");
+
+        if (request.Shortcut == DatabaseShortcut.MemoryLimit)
+        {
+            var memory = DatabaseAccessSql.ParseMemory(stdout);
+            if (memory is null)
+                return ServiceResult<DatabaseAccessResult>.Failure("SQL Server bellek durumu okunamadı.");
+            var memoryMessage = request.MaxMemoryMegabytes is { } applied
+                ? $"SQL Server bellek sınırı {applied} MB olarak ayarlandı. Yeniden başlatma gerekmez; SQL Server fazla belleği kademeli olarak bırakır."
+                : memory.IsUnlimited
+                    ? "SQL Server'ın bellek sınırı yok (max server memory varsayılan)."
+                    : $"SQL Server bellek sınırı: {memory.MaxServerMemory} MB.";
+            return ServiceResult<DatabaseAccessResult>.Success(new DatabaseAccessResult { Message = memoryMessage, Memory = memory }, memoryMessage);
+        }
 
         var message = request.Shortcut switch
         {
@@ -158,7 +171,8 @@ public sealed class DatabaseAccessService : IDatabaseAccessService
         AdminUser = request.AdminUser.Trim(),
         TargetUser = request.Shortcut == DatabaseShortcut.ListLogins ? null : request.TargetUser?.Trim(),
         TargetHost = string.IsNullOrWhiteSpace(request.TargetHost) ? null : request.TargetHost.Trim(),
-        DatabaseName = request.Shortcut == DatabaseShortcut.CreateUser ? request.DatabaseName?.Trim() : null
+        DatabaseName = request.Shortcut == DatabaseShortcut.CreateUser ? request.DatabaseName?.Trim() : null,
+        MaxMemoryMegabytes = request.Shortcut == DatabaseShortcut.MemoryLimit ? request.MaxMemoryMegabytes : null
     };
 
     /// <summary>Audit'e parola yazılmaz; yalnızca kim, hangi sunucuda, hangi hesaba, ne yaptı.</summary>
@@ -169,12 +183,14 @@ public sealed class DatabaseAccessService : IDatabaseAccessService
             DatabaseShortcut.CreateUser => AuditActions.DatabaseUserCreate,
             DatabaseShortcut.ResetPassword => AuditActions.DatabasePasswordReset,
             DatabaseShortcut.DisableLogin => AuditActions.DatabaseLoginDisable,
+            DatabaseShortcut.MemoryLimit => AuditActions.DatabaseMemoryLimit,
             _ => AuditActions.DatabaseLoginEnable
         };
         var target = request.Engine == BackupDatabaseEngine.MySql ? $"{request.TargetUser}@{DatabaseAccessRules.MySqlHost(request)}" : request.TargetUser;
         var details =
             $"Motor: {DatabaseAccessRules.DisplayName(request.Engine)}; Container: {request.ContainerName ?? "(sunucu)"}; " +
-            $"Kullanıcı: {target}; Yönetici: {request.AdminUser}" +
+            (request.Shortcut == DatabaseShortcut.MemoryLimit ? $"max server memory: {request.MaxMemoryMegabytes} MB" : $"Kullanıcı: {target}") +
+            $"; Yönetici: {request.AdminUser}" +
             (request.Shortcut == DatabaseShortcut.CreateUser ? $"; Veritabanı: {request.DatabaseName}; Yetki: {DatabaseAccessRules.DisplayName(request.AccessLevel)}" : string.Empty) +
             (result.IsSuccess ? string.Empty : $"; Hata: {result.Message}");
 

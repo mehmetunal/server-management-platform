@@ -45,6 +45,26 @@ internal static class ResourceCommands
         """);
 
     /// <summary>
+    /// Çalışan container'ların bellek ayarları: ad, imaj, HostConfig.Memory ve yalnızca
+    /// <see cref="ContainerMemoryRules.SettingKeys"/> içindeki ortam değişkenleri. Süzme sunucuda awk ile yapılır;
+    /// diğer ortam değişkenleri (parolalar, bağlantı dizeleri) SSH çıktısına hiç yazılmaz.
+    /// </summary>
+    public static readonly string MemoryProfiles = Wrap($$$"""
+        LC_ALL=C; export LC_ALL
+        echo @@ss:profiles
+        ids=$(docker ps -q 2>/dev/null | head -n {{{MaxProfiledContainers}}})
+        if [ -n "$ids" ]; then
+          docker inspect --format '@@c|{{.Name}}|{{.Config.Image}}|{{.HostConfig.Memory}}{{range .Config.Env}}{{println}}{{.}}{{end}}' $ids 2>/dev/null |
+            awk 'BEGIN { n = split("{{{string.Join(' ', ContainerMemoryRules.SettingKeys).ToLowerInvariant()}}}", k, " "); for (i = 1; i <= n; i++) allow[k[i]] = 1 }
+                 /^@@c\|/ { print; next }
+                 { p = index($0, "="); if (p > 1 && (tolower(substr($0, 1, p - 1)) in allow)) print "env|" $0 }'
+        fi
+        echo @@ss:end
+        """);
+
+    public const int MaxProfiledContainers = 200;
+
+    /// <summary>
     /// En büyük klasörler (du -x -d 2) ve dosyalar (find -xdev -size +N). Her biri timeout ile sınırlıdır ve
     /// nice / ionice ile düşük öncelikte çalışır (araç yoksa atlanır). GNU du'da küçük klasörler --threshold ile elenir.
     /// </summary>
