@@ -34,6 +34,7 @@ public static class ResourceDisplay
         FindingAction.Processes => ("#resources-processes", "Process'ler"),
         FindingAction.Containers => ("#resources-containers", "Container'lar"),
         FindingAction.Cleanup => ("#resources-disk", "Diskler"),
+        FindingAction.MemorySettings or FindingAction.SqlServerMemory => ("#resources-memory-settings", "Bellek ayarları"),
         _ => null
     };
 

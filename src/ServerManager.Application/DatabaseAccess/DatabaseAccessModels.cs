@@ -18,7 +18,12 @@ public enum DatabaseShortcut
     DisableLogin = 4,
 
     /// <summary>Kapatılmış girişi yeniden açar.</summary>
-    EnableLogin = 5
+    EnableLogin = 5,
+
+    /// <summary>
+    /// SQL Server bellek tavanı (max server memory). Yeniden başlatma gerektirmez. Değer verilmezse yalnızca mevcut durumu gösterir.
+    /// </summary>
+    MemoryLimit = 6
 }
 
 /// <summary>Yeni kullanıcının tek veritabanındaki yetkisi. Varsayılan en az yetkidir; sunucu geneli yetki verilmez.</summary>
@@ -60,12 +65,25 @@ public sealed record DatabaseAccessRequest
 
     public DatabaseAccessLevel AccessLevel { get; init; } = DatabaseAccessLevel.ReadWrite;
 
+    /// <summary>MemoryLimit: yeni max server memory (MB); null ise yalnızca okunur.</summary>
+    public int? MaxMemoryMegabytes { get; init; }
+
     public override string ToString() =>
         $"DatabaseAccessRequest {{ ServerId = {ServerId}, Shortcut = {Shortcut}, Engine = {Engine}, ContainerName = {ContainerName}, " +
-        $"AdminUser = {AdminUser}, AdminPassword = ***, TargetUser = {TargetUser}, DatabaseName = {DatabaseName}, AccessLevel = {AccessLevel} }}";
+        $"AdminUser = {AdminUser}, AdminPassword = ***, TargetUser = {TargetUser}, DatabaseName = {DatabaseName}, AccessLevel = {AccessLevel}, MaxMemoryMegabytes = {MaxMemoryMegabytes} }}";
 }
 
 public sealed record DatabaseLogin(string Name, bool IsDisabled, bool IsAdministrator);
+
+/// <summary>SQL Server bellek durumu (MB).</summary>
+/// <param name="MaxServerMemory">max server memory; <see cref="DatabaseAccessRules.SqlServerUnlimitedMemory"/> = sınır yok.</param>
+/// <param name="PhysicalMemory">SQL Server'ın gördüğü fiziksel bellek (container sınırı varsa o).</param>
+/// <param name="Committed">Şu an ayırdığı bellek.</param>
+/// <param name="Target">Ulaşmak istediği bellek.</param>
+public sealed record DatabaseMemoryStatus(long MaxServerMemory, long PhysicalMemory, long Committed, long Target)
+{
+    public bool IsUnlimited => MaxServerMemory >= DatabaseAccessRules.SqlServerUnlimitedMemory;
+}
 
 /// <summary>Kısayol sonucu. <see cref="GeneratedPassword"/> yalnızca bu yanıtta bulunur; hiçbir yerde saklanmaz.</summary>
 public sealed record DatabaseAccessResult
@@ -77,6 +95,8 @@ public sealed record DatabaseAccessResult
     public string? GeneratedPassword { get; init; }
 
     public IReadOnlyList<DatabaseLogin> Logins { get; init; } = [];
+
+    public DatabaseMemoryStatus? Memory { get; init; }
 
     public override string ToString() =>
         $"DatabaseAccessResult {{ Message = {Message}, TargetUser = {TargetUser}, GeneratedPassword = {(GeneratedPassword is null ? "null" : "***")}, Logins = {Logins.Count} }}";

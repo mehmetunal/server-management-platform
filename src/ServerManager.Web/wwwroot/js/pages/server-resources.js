@@ -3,6 +3,7 @@ import { createRemotePanels } from '../components/remote-panels.js';
 import { element, on, qs, qsa, setBusy } from '../core/dom.js';
 import { formatClock } from '../core/format.js';
 import { getHtml } from '../core/http.js';
+import { copyText } from '../features/managed-services/password.js';
 import { initResourceHistory } from '../features/monitoring/resource-history.js';
 import { initServerPage } from '../features/servers/server-page.js';
 
@@ -60,6 +61,9 @@ async function scanDisk(path) {
 }
 
 initServerPage({ onActionSuccess: () => panels.reload() });
+
+// Bellek ayarları: önerilen ortam değişkenini kopyala (panel içeriği yenilense de çalışır).
+on(document, 'click', '[data-copy-text]', (event, button) => copyText(button.dataset.copyText));
 on(document, 'click', '[data-panel-refresh]', (event, button) => reload(button));
 on(document, 'change', '[data-container-sort]', (event, select) => {
     containerSort = select.value;

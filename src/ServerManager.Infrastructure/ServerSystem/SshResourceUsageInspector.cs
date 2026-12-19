@@ -39,6 +39,7 @@ public sealed class SshResourceUsageInspector : IResourceUsageInspector
             var storage = await executor.ExecuteAsync(new RemoteCommand(ServerSystemCommands.Storage, ReadTimeout), ct);
 
             IReadOnlyList<ContainerUsageFact>? containers = null;
+            IReadOnlyList<ContainerMemoryProfile>? profiles = null;
             string? dockerMessage = null;
             if (includeDocker)
             {
@@ -50,6 +51,11 @@ public sealed class SshResourceUsageInspector : IResourceUsageInspector
                         ? DockerHousekeepingParser.ParseContainerLabels(ps.Stdout)
                         : new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
                     containers = DockerHousekeepingParser.JoinStats(DockerOutputParser.ParseStats(stats.Stdout), labels);
+
+                    // Bellek ayarları okunamazsa sayfa yine açılır; yalnızca "Bellek ayarları" bölümü boş kalır.
+                    var inspect = await executor.ExecuteAsync(new RemoteCommand(ResourceCommands.MemoryProfiles, DockerTimeout, Elevate: true), ct);
+                    if (inspect.IsSuccess && ServerSystemParser.IsComplete(inspect.Stdout))
+                        profiles = ResourceParser.ParseMemoryProfiles(inspect.Stdout);
                 }
                 else
                 {
@@ -67,6 +73,7 @@ public sealed class SshResourceUsageInspector : IResourceUsageInspector
                     Processes = ServerSystemParser.IsComplete(processes.Stdout) ? ServerSystemParser.ParseProcesses(processes.Stdout) : null,
                     Storage = ServerSystemParser.IsComplete(storage.Stdout) ? ServerSystemParser.ParseStorage(storage.Stdout) : null,
                     Containers = containers,
+                    MemoryProfiles = profiles,
                     DockerMessage = dockerMessage
                 });
             }

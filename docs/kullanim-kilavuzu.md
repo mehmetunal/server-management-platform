@@ -210,10 +210,31 @@ Sunucu yavaşladığında **Kaynak Kullanımı** sekmesini açın:
 - **Neden yavaş?** kutusu yükü çekirdek sayısıyla karşılaştırır; düşük boş bellek, swap kullanımı, disk bekleme (iowait), %90 üstü disk veya inode doluluğu, işlemciyi tek başına tüketen bir process, son 24 saatteki bellek yetersizliği (OOM) kayıtları ve yoğun container'lar için bulgu üretir ve ilgili bölüme veya **Temizlik** sekmesine bağlantı verir.
 - Yük, işlemci dağılımı, bellek ve swap özeti.
 - En çok CPU ve RAM kullanan 10 process. Sistem yönetimi yetkiniz varsa buradan sonlandırabilirsiniz. Process'in swap kullanımı ve (sunucuda `pidstat` varsa) disk G/Ç'si de görünür. Buradaki CPU yüzdesi anlık değil, process'in ömrü boyunca ortalamasıdır.
-- Container'ların CPU, bellek, ağ ve disk kullanımı (Docker görüntüleme yetkisiyle). Satır, container sayfasına ve ait olduğu panel projesine veya servise bağlanır.
+- Container'ların CPU, bellek, ağ ve disk kullanımı (Docker görüntüleme yetkisiyle). Satır, container sayfasına ve ait olduğu panel projesine veya servise bağlanır. Bellek sınırı konmamış container'larda RAM sütununda **sınırsız** yazar.
+- **Bellek ayarları:** SQL Server ve .NET container'larının bellek tavanını gösterir (aşağıya bakın).
 - Dosya sistemleri ve inode doluluğu. **En büyük klasörler ve dosyalar** için bir klasör yazıp **Tara**'ya basın; tarama düşük öncelikte en fazla bir dakika sürer.
 
 **Otomatik yenile** açıkken sayfa kendini düzenli günceller. Sayfa sistem bilgisi görüntüleme yetkisi ister.
+
+### Bellek ayarları: RAM neden dolu? {#bellek-ayarlari}
+
+`free` çıktısında "buff/cache" gerçek yük değildir; çekirdek gerektiğinde onu bırakır. Asıl tüketiciler genelde sınırsız çalışan SQL Server ve çok çekirdekli sunucuda Server GC kullanan .NET API'leridir. **Bellek ayarları** bölümü her SQL Server ve .NET container'ı için şunları gösterir: anlık RAM, container sınırı veya `MSSQL_MEMORY_LIMIT_MB` / GC ayarı ve öneri.
+
+Container ortam değişkenlerinden yalnızca bellekle ilgili beş anahtar okunur (`MSSQL_MEMORY_LIMIT_MB`, `DOTNET_gcServer`, `DOTNET_GCConserveMemory`, `DOTNET_GCHeapHardLimit`, `DOTNET_GCHeapHardLimitPercent`) ve .NET sürüm değişkenleri. Süzme sunucuda yapılır; parolalar ve bağlantı dizeleri sunucudan hiç çıkmaz.
+
+**SQL Server sınırı yoksa** "Neden yavaş?" uyarı verir. SQL Server Linux'ta varsayılan olarak belleğin ~%80'ine kadar büyür ve geri vermez.
+
+1. Uyarıdaki **Bellek sınırı koy** veya tablodaki **Uygula**'ya basın. Veritabanları sekmesi, önerilen değerle dolu **SQL Server bellek sınırı** kısayoluyla açılır.
+2. Öneri: anlık kullanım + 1 GB ile belleğin dörtte birinin büyüğü, 256 MB'a yuvarlanmış. İşletim sistemine en az 2 GB kalır.
+3. Yönetici kullanıcı ve parolasını girin, onay kutusunu işaretleyip **Sınırı uygula**'ya basın.
+
+Ayar `sp_configure 'max server memory'` ile **yeniden başlatmadan** uygulanır; SQL Server fazla belleği kademeli bırakır. Container'ı yeniden oluşturmak gerekmez ve ayar veritabanında kalıcıdır.
+
+**.NET API'leri** için en az 3 container Server GC ile ayarsız çalışıyorsa ve sunucuda 4 veya daha fazla çekirdek varsa bilgi notu çıkar. Bu container'lar belleğin %15'inden fazlasını kullanıyorsa not uyarıya döner. Önerilen satır `DOTNET_GCConserveMemory=5`'tir (kopyala düğmesi yanında).
+
+- Dokploy'da uygulama → **Environment** sekmesine ekleyin ve yeniden deploy edin.
+- Trafiği yüksek API'lerde eklemeyin.
+- Aynı anda birden çok build/deploy başlatmayın; build sırasında swap dolabilir.
 
 ### Geçmiş: dün gece ne yavaşlattı? {#kaynak-gecmisi}
 
@@ -465,6 +486,7 @@ Sunucu sayfasındaki **Veritabanları** sekmesi (menüde **Veritabanı kullanıc
 | Kullanıcı ekle | Yalnızca tek veritabanına yetkili uygulama kullanıcısı oluşturur. Yetki seviyesi salt okuma, okuma-yazma veya sahiptir. |
 | Parola yenile | Güçlü yeni parola üretir ve bir kez gösterir. Eski parola hemen geçersiz olur. |
 | Girişi kapat / aç | Örneğin `sa` veya `root` girişini kapatır. Kullanıcı silinmez. |
+| SQL Server bellek sınırı | Yalnızca SQL Server. Değer boşsa mevcut sınırı ve kullanılan belleği gösterir. Değer girilirse `max server memory` yeniden başlatmadan uygulanır ([Bellek ayarları](#bellek-ayarlari)). |
 
 Güvenlik kuralları:
 
@@ -479,7 +501,8 @@ Güvenlik kuralları:
   - `sa`, `root`, `postgres` gibi ayrıcalıklı adlar oluşturulamaz.
   - Sistem veritabanlarına kullanıcı açılamaz.
   - Bağlandığınız yönetici hesabı kapatılamaz.
-- **Onay:** Parola yenileme ve girişi kapatma için onay kutusu zorunludur.
+- **Onay:** Parola yenileme, girişi kapatma ve bellek sınırı koyma için onay kutusu zorunludur.
+- **Bellek sınırı:** 1024 MB'tan az ve sunucunun fiziksel belleği eksi 1024 MB'tan fazla değerler reddedilir. "Gelişmiş seçenekler" ayarı yalnızca işlem için açılır, sonra eski hâline döner.
 - **Denetim kaydı:** Her değişiklik, başarılı ya da başarısız, audit'e yazılır. Kayıtta parola bulunmaz.
 
 ## 17. Kullanıcılar, roller ve yetkiler {#kullanicilar}

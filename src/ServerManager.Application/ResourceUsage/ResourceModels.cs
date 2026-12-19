@@ -75,9 +75,13 @@ public sealed class ResourceSnapshot
 /// <summary>docker stats satırı ve container etiketleri (panel projesi / servis eşlemesi için).</summary>
 public sealed record ContainerUsageFact(DockerContainerStatsDto Stats, IReadOnlyDictionary<string, string> Labels);
 
-public sealed record ContainerUsage(DockerContainerStatsDto Stats, PanelOwner? Owner, string? ComposeProject)
+/// <param name="Profile">Bellek ayarları (docker inspect); okunamadıysa null.</param>
+public sealed record ContainerUsage(DockerContainerStatsDto Stats, PanelOwner? Owner, string? ComposeProject, ContainerMemoryProfile? Profile = null)
 {
     public string Name => Stats.Name;
+
+    /// <summary>Container'a bellek sınırı konmamış (docker stats bu durumda limit olarak sunucunun tüm belleğini gösterir).</summary>
+    public bool Unlimited => Profile is { HasLimit: false };
 }
 
 /// <summary>Inspector'ın döndürdüğü ham veriler.</summary>
@@ -91,6 +95,9 @@ public sealed class ResourceFacts
 
     /// <summary>Docker istenmediyse veya yoksa null.</summary>
     public IReadOnlyList<ContainerUsageFact>? Containers { get; init; }
+
+    /// <summary>Container bellek ayarları; okunamadıysa null.</summary>
+    public IReadOnlyList<ContainerMemoryProfile>? MemoryProfiles { get; init; }
 
     public string? DockerMessage { get; init; }
 }

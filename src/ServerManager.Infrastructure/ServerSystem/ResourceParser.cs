@@ -33,6 +33,60 @@ internal static class ResourceParser
         };
     }
 
+    /// <summary><see cref="ResourceCommands.MemoryProfiles"/> çıktısı: "@@c|/ad|imaj|limit" satırı ve altında "env|ANAHTAR=değer" satırları.</summary>
+    public static IReadOnlyList<ContainerMemoryProfile> ParseMemoryProfiles(string output)
+    {
+        var profiles = new List<ContainerMemoryProfile>();
+        string? name = null;
+        string image = string.Empty;
+        long limit = 0;
+        Dictionary<string, string>? settings = null;
+
+        void Flush()
+        {
+            if (name is not null && settings is not null)
+                profiles.Add(new ContainerMemoryProfile(name, image, limit, settings));
+        }
+
+        foreach (var raw in SectionedOutput.Parse(output).Lines("profiles"))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.StartsWith("@@c|", StringComparison.Ordinal))
+            {
+                Flush();
+                var parts = line.Split('|');
+                if (parts.Length < 4)
+                {
+                    name = null;
+                    settings = null;
+                    continue;
+                }
+
+                name = parts[1].TrimStart('/');
+                image = parts[2];
+                limit = long.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var bytes) && bytes > 0 ? bytes : 0;
+                settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                continue;
+            }
+
+            if (settings is null || !line.StartsWith("env|", StringComparison.Ordinal))
+                continue;
+
+            var pair = line[4..];
+            var equals = pair.IndexOf('=', StringComparison.Ordinal);
+            if (equals <= 0)
+                continue;
+
+            // Sunucudaki süzgece ek olarak panelde de yalnızca izinli anahtarlar tutulur.
+            var key = ContainerMemoryRules.SettingKeys.FirstOrDefault(k => k.Equals(pair[..equals], StringComparison.OrdinalIgnoreCase));
+            if (key is not null)
+                settings[key] = pair[(equals + 1)..].Trim();
+        }
+
+        Flush();
+        return profiles;
+    }
+
     internal static MemoryInfo? ParseMemInfo(IEnumerable<string> lines)
     {
         var values = new Dictionary<string, long>(StringComparer.Ordinal);

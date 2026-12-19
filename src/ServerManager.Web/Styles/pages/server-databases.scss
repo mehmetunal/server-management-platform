@@ -1,7 +1,7 @@
 // Sunucu > Veritabanları: kısayol kartları, form ve tek seferlik parola paneli.
 
 .db-shortcuts {
-  @apply mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5;
+  @apply mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3;
 }
 
 .db-shortcut {
@@ -59,4 +59,29 @@
 
 .db-secret-value {
   @apply min-w-0 flex-1 truncate font-mono text-sm text-slate-900 dark:text-white;
+}
+
+.db-memory {
+  @apply grid grid-cols-2 gap-px bg-slate-200 md:grid-cols-4 dark:bg-slate-800;
+}
+
+.db-memory-item {
+  @apply flex flex-col gap-1 bg-white px-5 py-4 dark:bg-slate-950;
+}
+
+.db-memory-label {
+  @apply text-xs font-medium text-slate-500 dark:text-slate-400;
+}
+
+.db-memory-value {
+  @apply text-lg font-semibold tabular-nums text-slate-900 dark:text-white;
+}
+
+/* Uzun onay metni satır kaydırır; kutu ilk satırla hizalı. */
+.db-confirm {
+  @apply items-start whitespace-normal;
+
+  .form-check {
+    @apply mt-0.5 shrink-0;
+  }
 }

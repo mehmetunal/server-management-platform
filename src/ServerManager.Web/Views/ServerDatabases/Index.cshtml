@@ -15,8 +15,11 @@
         (DatabaseShortcut.CreateUser, "plus", "Tek veritabanına yetkili uygulama kullanıcısı"),
         (DatabaseShortcut.ResetPassword, "key", "Güçlü yeni parola üret, bir kez göster"),
         (DatabaseShortcut.DisableLogin, "lock", "Ör. sa / root girişini kapat; kullanıcı silinmez"),
-        (DatabaseShortcut.EnableLogin, "check-circle", "Kapatılmış girişi yeniden aç")
+        (DatabaseShortcut.EnableLogin, "check-circle", "Kapatılmış girişi yeniden aç"),
+        (DatabaseShortcut.MemoryLimit, "chart", "SQL Server'ın RAM tavanı; yeniden başlatmadan")
     };
+    var memoryShortcut = form.Shortcut == DatabaseShortcut.MemoryLimit;
+    IReadOnlyList<BackupDatabaseEngine> engines = memoryShortcut ? [BackupDatabaseEngine.SqlServer] : DatabaseAccessRules.SupportedEngines;
     var needsTarget = DatabaseAccessRules.NeedsTargetUser(form.Shortcut);
     var routeBase = new Dictionary<string, string?>
     {
@@ -57,6 +60,41 @@
 @if (result is not null && result.Logins.Count == 0 && result.GeneratedPassword is null)
 {
     <div class="alert-success mb-4" role="status">@result.Message</div>
+}
+
+@if (result?.Memory is { } memoryStatus)
+{
+    <section class="panel mb-6" aria-live="polite">
+        <div class="panel-header">
+            <h2 class="panel-title">SQL Server bellek durumu</h2>
+            @if (memoryStatus.IsUnlimited)
+            {
+                <span class="badge-warning">Sınır yok</span>
+            }
+            else
+            {
+                <span class="badge-success">Sınırlı</span>
+            }
+        </div>
+        <div class="db-memory">
+            <div class="db-memory-item">
+                <span class="db-memory-label">max server memory</span>
+                <span class="db-memory-value">@(memoryStatus.IsUnlimited ? "Sınır yok" : $"{memoryStatus.MaxServerMemory:N0} MB")</span>
+            </div>
+            <div class="db-memory-item">
+                <span class="db-memory-label">Şu an ayrılan</span>
+                <span class="db-memory-value">@($"{memoryStatus.Committed:N0} MB")</span>
+            </div>
+            <div class="db-memory-item">
+                <span class="db-memory-label">Hedeflediği</span>
+                <span class="db-memory-value">@($"{memoryStatus.Target:N0} MB")</span>
+            </div>
+            <div class="db-memory-item">
+                <span class="db-memory-label">Gördüğü bellek</span>
+                <span class="db-memory-value">@($"{memoryStatus.PhysicalMemory:N0} MB")</span>
+            </div>
+        </div>
+    </section>
 }
 
 @if (result?.GeneratedPassword is { } generated)
@@ -104,7 +142,7 @@
                 <div>
                     <label class="form-label" for="Engine">Veritabanı</label>
                     <select id="Engine" name="Engine" class="form-control">
-                        @foreach (var engine in DatabaseAccessRules.SupportedEngines)
+                        @foreach (var engine in engines)
                         {
                             <option value="@engine" selected="@(engine == form.Engine)">@DatabaseAccessRules.DisplayName(engine)</option>
                         }
@@ -160,9 +198,26 @@
                 </div>
             }
 
+            @if (memoryShortcut)
+            {
+                <div class="border-t border-slate-200 pt-5 dark:border-slate-800">
+                    <label class="form-label" for="MaxMemoryMegabytes">Yeni bellek sınırı (MB)</label>
+                    <input id="MaxMemoryMegabytes" name="MaxMemoryMegabytes" type="number" value="@form.MaxMemoryMegabytes" class="form-control form-control-mono sm:max-w-xs"
+                           min="@DatabaseAccessRules.MinSqlServerMemoryMegabytes" max="@DatabaseAccessRules.MaxSqlServerMemoryMegabytes" step="64" placeholder="ör. 4096" data-memory-input />
+                    <p class="form-hint">
+                        Boş bırakırsanız yalnızca mevcut durum gösterilir. Değer <code>max server memory</code> ile uygulanır; yeniden başlatma gerekmez,
+                        SQL Server fazla belleği kademeli bırakır. İşletim sistemine en az @DatabaseAccessRules.SqlServerOsReserveMegabytes MB kalmayan değer reddedilir.
+                    </p>
+                </div>
+                <label class="check-inline db-confirm rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" data-memory-confirm hidden="@(form.MaxMemoryMegabytes is null)">
+                    <input type="checkbox" name="Confirm" value="true" class="form-check" required="@(form.MaxMemoryMegabytes is not null)" />
+                    <span>Sınır çok düşük olursa sorgular yavaşlar; değeri sunucudaki diğer uygulamaları düşünerek seçtim.</span>
+                </label>
+            }
+
             @if (DatabaseShortcutForm.NeedsConfirmation(form.Shortcut))
             {
-                <label class="check-inline rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                <label class="check-inline db-confirm rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                     <input type="checkbox" name="Confirm" value="true" class="form-check" required />
                     <span>@(form.Shortcut == DatabaseShortcut.ResetPassword
                         ? "Eski parola hemen geçersiz olur; bu kullanıcıyla bağlanan uygulamaları yeni parolayla güncelleyeceğim."
@@ -173,7 +228,14 @@
             <div class="flex items-center justify-end gap-2 border-t border-slate-200 pt-5 dark:border-slate-800">
                 <button type="submit" class="@(form.Shortcut == DatabaseShortcut.DisableLogin ? "btn-danger" : "btn-primary")" data-db-submit>
                     <span class="spinner" data-spinner hidden></span>
-                    @DatabaseAccessRules.DisplayName(form.Shortcut)
+                    @if (memoryShortcut)
+                    {
+                        <span data-memory-submit-label>@(form.MaxMemoryMegabytes is null ? "Durumu göster" : "Sınırı uygula")</span>
+                    }
+                    else
+                    {
+                        @DatabaseAccessRules.DisplayName(form.Shortcut)
+                    }
                 </button>
             </div>
         </form>
@@ -187,6 +249,7 @@
             <li>PostgreSQL'e düz parola değil SCRAM-SHA-256 özeti gönderilir.</li>
             <li>Yeni kullanıcı yalnızca tek veritabanına erişir; sa, root, postgres gibi adlar ve sistem veritabanları engellenir.</li>
             <li>Bağlandığınız yönetici hesabı kapatılamaz (kilitlenmeyi önler).</li>
+            <li>Bellek sınırı yalnızca SQL Server'da ve yeniden başlatmadan uygulanır; çok düşük değerler reddedilir.</li>
             <li>Her değişiklik kimin yaptığıyla birlikte audit'e yazılır.</li>
         </ul>
     </aside>

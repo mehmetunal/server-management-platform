@@ -5,6 +5,7 @@ using ServerManager.Application.Common;
 using ServerManager.Application.DatabaseAccess;
 using ServerManager.Application.Interfaces.Services;
 using ServerManager.Application.Monitoring;
+using ServerManager.Domain.Enums;
 using ServerManager.Web.Framework.Authorization;
 using ServerManager.Web.Framework.Servers;
 using ServerManager.Web.Models;
@@ -41,6 +42,8 @@ public class ServerDatabasesController : Controller
         form.Confirm = false;
         if (!Enum.IsDefined(form.Shortcut))
             form.Shortcut = DatabaseShortcut.ListLogins;
+        if (form.Shortcut == DatabaseShortcut.MemoryLimit)
+            form.Engine = BackupDatabaseEngine.SqlServer;
         ModelState.Clear();
         return View(new ServerDatabasesPageViewModel { Page = page, Form = form });
     }
@@ -60,7 +63,7 @@ public class ServerDatabasesController : Controller
         string? error = null;
         if (!ModelState.IsValid)
             error = "Form alanları geçersiz.";
-        else if (DatabaseShortcutForm.NeedsConfirmation(form.Shortcut) && !form.Confirm)
+        else if (form.RequiresConfirmation && !form.Confirm)
             error = "Bu işlem bağlı uygulamaları etkileyebilir; devam etmek için onay kutusunu işaretleyin.";
         else
         {

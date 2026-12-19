@@ -24,7 +24,8 @@
   }
 
   .table-scroll {
-    @apply overflow-x-auto;
+    /* relative: içerideki sr-only (absolute) başlıklar kaydırma kutusundan kaçıp sayfayı yatay genişletmesin. */
+    @apply relative overflow-x-auto;
   }
 
   // AJAX ile yenilenen liste; yükleme sırasında içerik soluklaşır.

@@ -18,6 +18,21 @@ syncEngineFields();
 
 form?.addEventListener('submit', () => setBusy(qs('[data-db-submit]', form), true));
 
+// Bellek sınırı: değer girilince onay kutusu görünür ve zorunlu olur; boşsa yalnızca durum okunur.
+const memoryInput = qs('[data-memory-input]');
+const memoryConfirm = qs('[data-memory-confirm]');
+function syncMemoryConfirm() {
+    if (!memoryInput || !memoryConfirm) return;
+    const filled = memoryInput.value.trim() !== '';
+    memoryConfirm.hidden = !filled;
+    const box = qs('input[type="checkbox"]', memoryConfirm);
+    if (box) box.required = filled;
+    const label = qs('[data-memory-submit-label]');
+    if (label) label.textContent = filled ? 'Sınırı uygula' : 'Durumu göster';
+}
+memoryInput?.addEventListener('input', syncMemoryConfirm);
+syncMemoryConfirm();
+
 on(document, 'click', '[data-copy]', (event, button) => copyText(button.dataset.copy));
 
 on(document, 'click', '[data-secret-toggle]', (event, button) => {

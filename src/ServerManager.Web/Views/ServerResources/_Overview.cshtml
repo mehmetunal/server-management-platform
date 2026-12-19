@@ -8,6 +8,20 @@
     var processes = overview.Processes;
     var hasCpu = processes?.HasCpuUsage == true;
     var cleanupUrl = Model.CanCleanup ? Url.Action("Index", "ServerCleanup", new { id = Model.ServerId }) : null;
+    var totalMemoryKb = memory?.TotalKilobytes ?? 0;
+    string? SqlMemoryUrl(ContainerUsage container) => Model.CanManageDatabases
+        ? Url.Action("Index", "ServerDatabases", new
+        {
+            id = Model.ServerId,
+            Shortcut = "MemoryLimit",
+            Engine = "SqlServer",
+            ContainerName = container.Name,
+            MaxMemoryMegabytes = totalMemoryKb > 0 ? ContainerMemoryRules.RecommendedSqlServerMegabytes(totalMemoryKb, container.Stats.MemoryUsageBytes) : (int?)null
+        })
+        : null;
+    var tuned = overview.Containers?.Where(c => c.Profile is { IsSqlServer: true } or { IsDotnet: true })
+        .OrderByDescending(c => c.Profile!.IsSqlServer).ThenByDescending(c => c.Stats.MemoryUsageBytes).ToList() ?? [];
+    var unlimitedOthers = overview.Containers?.Count(c => c.Unlimited && c.Profile is { IsSqlServer: false, IsDotnet: false }) ?? 0;
 }
 
 <section class="panel mb-6" id="resources-findings">
@@ -31,6 +45,10 @@
                         @if (link is { } target)
                         {
                             <a href="@target.Anchor" class="panel-link">@target.Label →</a>
+                        }
+                        @if (finding.Action == FindingAction.SqlServerMemory && overview.Containers?.FirstOrDefault(c => c.Name == finding.Target) is { } sqlContainer && SqlMemoryUrl(sqlContainer) is { } sqlUrl)
+                        {
+                            <a href="@sqlUrl" class="panel-link">Bellek sınırı koy →</a>
                         }
                         @if (finding.Action == FindingAction.Cleanup && cleanupUrl is not null)
                         {
@@ -282,7 +300,14 @@
                             <td class="text-right tabular-nums">@ResourceDisplay.Percent(stats.CpuPercent)</td>
                             <td class="whitespace-nowrap text-right tabular-nums">
                                 @MetricDisplay.Bytes(stats.MemoryUsageBytes)
-                                <span class="block text-xs text-slate-500">@ResourceDisplay.Percent(stats.MemoryPercent) / @MetricDisplay.Bytes(stats.MemoryLimitBytes)</span>
+                                @if (container.Unlimited)
+                                {
+                                    <span class="block text-xs text-slate-500" title="Container'a bellek sınırı konmamış; sunucunun tüm belleğini kullanabilir">sınırsız</span>
+                                }
+                                else
+                                {
+                                    <span class="block text-xs text-slate-500">@ResourceDisplay.Percent(stats.MemoryPercent) / @MetricDisplay.Bytes(stats.MemoryLimitBytes)</span>
+                                }
                             </td>
                             <td class="hidden whitespace-nowrap text-right text-sm tabular-nums md:table-cell">@MetricDisplay.Bytes(stats.NetworkRxBytes) / @MetricDisplay.Bytes(stats.NetworkTxBytes)</td>
                             <td class="hidden whitespace-nowrap text-right text-sm tabular-nums md:table-cell">@MetricDisplay.Bytes(stats.BlockReadBytes) / @MetricDisplay.Bytes(stats.BlockWriteBytes)</td>
@@ -294,6 +319,98 @@
         </div>
     }
 </section>
+
+@if (overview.Containers is { Count: > 0 })
+{
+    <section class="panel mb-6" id="resources-memory-settings">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Bellek ayarları</h2>
+                <p class="text-xs text-slate-500">SQL Server ve .NET container'larının bellek tavanı. Ortam değişkenlerinden yalnızca bellek ayarları okunur; parolalar sunucudan çıkmaz.</p>
+            </div>
+        </div>
+        @if (overview.Containers.All(c => c.Profile is null))
+        {
+            <p class="panel-body text-sm text-slate-500">Container ayarları okunamadı (docker inspect).</p>
+        }
+        else if (tuned.Count == 0)
+        {
+            <p class="panel-body text-sm text-slate-500">SQL Server veya .NET container'ı bulunamadı.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Container</th>
+                            <th>Tür</th>
+                            <th class="text-right">RAM</th>
+                            <th>Sınır</th>
+                            <th>Öneri</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var container in tuned)
+                        {
+                            var profile = container.Profile!;
+                            <tr>
+                                <td class="whitespace-nowrap font-medium">@container.Name</td>
+                                <td class="whitespace-nowrap">@(profile.IsSqlServer ? "SQL Server" : $".NET · {profile.GcModeText}")</td>
+                                <td class="whitespace-nowrap text-right tabular-nums">@MetricDisplay.Bytes(container.Stats.MemoryUsageBytes)</td>
+                                <td class="text-sm">
+                                    @if (profile.HasLimit)
+                                    {
+                                        <span class="badge-success">Container: @MetricDisplay.Bytes(profile.LimitBytes)</span>
+                                    }
+                                    else if (profile.IsSqlServer && profile.SqlServerMemoryLimitMegabytes is { } envLimit)
+                                    {
+                                        <span class="badge-success">MSSQL_MEMORY_LIMIT_MB=@envLimit</span>
+                                    }
+                                    else if (profile.IsDotnet && profile.HasGcMemoryTuning)
+                                    {
+                                        <span class="badge-success">GC ayarlı</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-warning">Yok</span>
+                                    }
+                                </td>
+                                <td class="text-sm">
+                                    @if (profile.IsSqlServer && !profile.SqlServerCapped)
+                                    {
+                                        var recommended = totalMemoryKb > 0 ? ContainerMemoryRules.RecommendedSqlServerMegabytes(totalMemoryKb, container.Stats.MemoryUsageBytes) : (int?)null;
+                                        <span>max server memory@(recommended is null ? "" : $" = {recommended} MB")</span>
+                                        @if (SqlMemoryUrl(container) is { } url)
+                                        {
+                                            <a href="@url" class="btn-secondary btn-sm ml-2" title="Veritabanları sekmesinde bellek sınırı kısayolunu aç">Uygula</a>
+                                        }
+                                    }
+                                    else if (profile.IsDotnet && profile.UsesServerGc && !profile.HasGcMemoryTuning)
+                                    {
+                                        <code class="select-all font-mono text-xs">@ContainerMemoryRules.RecommendedGcSetting</code>
+                                        <button type="button" class="btn-ghost btn-sm" data-copy-text="@ContainerMemoryRules.RecommendedGcSetting" title="Kopyala; Dokploy'da uygulamanın Environment sekmesine ekleyip yeniden deploy edin">@Icons.Render("copy", "h-4 w-4")</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-slate-400">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="panel-note">
+                .NET ayarı uygulamanın ortam değişkenine eklenir (Dokploy: uygulama → Environment) ve yeniden deploy ile geçerli olur; trafiği yüksek API'lerde eklemeyin.
+                @if (unlimitedOthers > 0)
+                {
+                    <span>Bellek sınırı olmayan diğer container sayısı: @unlimitedOthers.</span>
+                }
+            </p>
+        }
+    </section>
+}
 
 <section class="panel" id="resources-disk">
     <div class="panel-header">

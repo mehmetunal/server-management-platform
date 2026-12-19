@@ -16,6 +16,7 @@ public static class DatabaseAccessSql
 {
     public const string RowPrefix = "@@row|";
     public const string OkMarker = "@@ok";
+    public const string MemoryPrefix = "@@mem|";
 
     /// <param name="password">CreateUser / ResetPassword için üretilmiş parola; diğerlerinde null.</param>
     /// <param name="postgresVerifier">PostgreSQL'e düz parola yerine gönderilecek SCRAM doğrulayıcısı.</param>
@@ -55,9 +56,36 @@ public static class DatabaseAccessSql
             DatabaseShortcut.ResetPassword => mustExist + $"ALTER LOGIN {login} WITH PASSWORD = {SqlServerString(password!)};\n" + ok,
             DatabaseShortcut.DisableLogin => mustExist + $"ALTER LOGIN {login} DISABLE;\n" + ok,
             DatabaseShortcut.EnableLogin => mustExist + $"ALTER LOGIN {login} ENABLE;\n" + ok,
+            DatabaseShortcut.MemoryLimit => SqlServerMemory(r.MaxMemoryMegabytes) + ok,
             _ => throw new ArgumentOutOfRangeException(nameof(r))
         };
         return new DatabaseAccessScript(header + sql);
+    }
+
+    /// <summary>
+    /// max server memory'yi ayarlar (RECONFIGURE; yeniden başlatma gerekmez) ve durumu <c>@@mem|sınır|fiziksel|ayrılan|hedef</c> olarak yazar.
+    /// İşletim sistemine en az <see cref="DatabaseAccessRules.SqlServerOsReserveMegabytes"/> bırakmayan değer reddedilir.
+    /// "show advanced options" kapalıysa işlemden sonra yeniden kapatılır.
+    /// </summary>
+    private static string SqlServerMemory(int? megabytes)
+    {
+        var status =
+            $"SELECT '{MemoryPrefix}' + CONVERT(varchar(20), (SELECT CONVERT(bigint, value_in_use) FROM sys.configurations WHERE name = N'max server memory (MB)')) " +
+            "+ '|' + CONVERT(varchar(20), physical_memory_kb / 1024) + '|' + CONVERT(varchar(20), committed_kb / 1024) + '|' + CONVERT(varchar(20), committed_target_kb / 1024) " +
+            "FROM sys.dm_os_sys_info;\n";
+        if (megabytes is not { } mb)
+            return status;
+
+        var value = mb.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var reserve = DatabaseAccessRules.SqlServerOsReserveMegabytes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return
+            "DECLARE @physical_mb bigint = (SELECT physical_memory_kb / 1024 FROM sys.dm_os_sys_info);\n" +
+            $"IF {value} > @physical_mb - {reserve} THROW 51004, {SqlServerString($"İstenen sınır ({value} MB) sunucunun belleğine çok yakın; işletim sistemine en az {reserve} MB kalmalı.")}, 1;\n" +
+            "DECLARE @advanced int = (SELECT CONVERT(int, value_in_use) FROM sys.configurations WHERE name = N'show advanced options');\n" +
+            "IF @advanced = 0 BEGIN EXEC sys.sp_configure N'show advanced options', 1; RECONFIGURE; END;\n" +
+            $"EXEC sys.sp_configure N'max server memory (MB)', {value}; RECONFIGURE;\n" +
+            "IF @advanced = 0 BEGIN EXEC sys.sp_configure N'show advanced options', 0; RECONFIGURE; END;\n" +
+            status;
     }
 
     /// <summary>Login, ilgili veritabanında kullanıcı ve rol üyeliği. Veritabanı adımı başarısız olursa login geri silinir.</summary>
@@ -177,6 +205,17 @@ public static class DatabaseAccessSql
         "'" + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "''", StringComparison.Ordinal) + "'";
 
     /// <summary>Liste çıktısını okur; işaretsiz satırlar (uyarılar, başlıklar) yok sayılır.</summary>
+    public static DatabaseMemoryStatus? ParseMemory(string output)
+    {
+        var line = output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(MemoryPrefix, StringComparison.Ordinal));
+        var parts = line?[MemoryPrefix.Length..].Split('|');
+        if (parts is not { Length: 4 })
+            return null;
+
+        var values = parts.Select(p => long.TryParse(p, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : (long?)null).ToArray();
+        return values.Any(v => v is null) ? null : new DatabaseMemoryStatus(values[0]!.Value, values[1]!.Value, values[2]!.Value, values[3]!.Value);
+    }
+
     public static IReadOnlyList<DatabaseLogin> ParseLogins(string output) =>
         output.Split('\n')
             .Select(line => line.Trim())
