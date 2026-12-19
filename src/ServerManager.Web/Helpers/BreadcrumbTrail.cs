@@ -47,7 +47,7 @@ public static class BreadcrumbTrail
     private static readonly HashSet<string> ServerControllers = new(StringComparer.OrdinalIgnoreCase)
     {
         "Docker", "Terminal", "Files", "ServerSystem", "ServerSecurity", "ServerBackups",
-        "ServerAlerts", "ServerActivity", "ServerDeployments", "ServerResources", "ServerCleanup", "Dokku", "Dokploy"
+        "ServerAlerts", "ServerActivity", "ServerDeployments", "ServerResources", "ServerCleanup", "ServerDatabases", "Dokku", "Dokploy"
     };
 
     public static IReadOnlyList<BreadcrumbItem> Build(ViewContext viewContext, IUrlHelper url)

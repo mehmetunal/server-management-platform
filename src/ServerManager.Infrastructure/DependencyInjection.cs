@@ -1,3 +1,4 @@
+using ServerManager.Infrastructure.DatabaseAccess;
 using ServerManager.Application.Cloud;
 using ServerManager.Application.Interfaces.Commands;
 using ServerManager.Infrastructure.Commands;
@@ -132,6 +133,7 @@ public static class DependencyInjection
         services.AddSingleton<IBackupSourceRunner, SshBackupSourceRunner>();
         services.AddSingleton<IBackupStorageProvider, LocalBackupStorageProvider>();
         services.AddSingleton<ISecurityScanner, SshSecurityScanner>();
+        services.AddScoped<IDatabaseAccessService, DatabaseAccessService>();
         services.AddSingleton<IServerSystemInspector, SshServerSystemInspector>();
         services.AddSingleton<IServerCleanupInspector, SshServerCleanupInspector>();
         services.AddSingleton<IResourceUsageInspector, SshResourceUsageInspector>();

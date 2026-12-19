@@ -1,0 +1,31 @@
+// Tema ile değişen vurgu rengi. Açık temada siyah, koyu temada beyaz.
+// brand-fg: brand-600 zemin üzerindeki yazı rengi (açıkta beyaz, koyuda siyah).
+:root {
+  --brand-50: #f5f5f5;
+  --brand-100: #e8e8e8;
+  --brand-200: #d4d4d4;
+  --brand-300: #a3a3a3;
+  --brand-400: #525252;
+  --brand-500: #262626;
+  --brand-600: #111111;
+  --brand-700: #0a0a0a;
+  --brand-800: #000000;
+  --brand-900: #000000;
+  --brand-950: #f5f5f5;
+  --brand-fg: #ffffff;
+}
+
+.dark {
+  --brand-50: #1a1a1a;
+  --brand-100: #262626;
+  --brand-200: #404040;
+  --brand-300: #e5e5e5;
+  --brand-400: #f5f5f5;
+  --brand-500: #d4d4d4;
+  --brand-600: #fafafa;
+  --brand-700: #ffffff;
+  --brand-800: #3a3a3a;
+  --brand-900: #262626;
+  --brand-950: #141414;
+  --brand-fg: #0a0a0a;
+}

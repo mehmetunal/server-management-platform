@@ -1,6 +1,6 @@
 @layer components {
   .app-sidebar {
-    @apply fixed inset-y-0 left-0 z-50 flex w-[4.5rem] translate-x-0 flex-col border-r border-slate-800 bg-slate-900 text-slate-300 transition-[width] duration-200;
+    @apply fixed inset-y-0 left-0 z-50 flex w-[4.5rem] translate-x-0 flex-col border-r border-slate-200 bg-white text-slate-600 transition-[width] dark:border-slate-800 dark:bg-black dark:text-slate-400 duration-200;
 
     &.is-open {
       @apply w-64;
@@ -26,31 +26,31 @@
   }
 
   .nav-group {
-    @apply px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+    @apply px-3 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500;
   }
 
   .nav-link {
-    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white;
+    @apply flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white;
 
     svg {
-      @apply h-5 w-5 shrink-0;
+      @apply h-[18px] w-[18px] shrink-0;
     }
 
     &.is-active {
-      @apply bg-brand-600 text-white hover:bg-brand-600;
+      @apply bg-slate-100 text-slate-900 hover:bg-slate-100 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-900;
     }
 
     &.is-disabled {
-      @apply cursor-not-allowed text-slate-500 hover:bg-transparent hover:text-slate-500;
+      @apply cursor-not-allowed text-slate-400 hover:bg-transparent hover:text-slate-400 dark:text-slate-600 dark:hover:text-slate-600;
     }
   }
 
   .nav-soon {
-    @apply ml-auto rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-400;
+    @apply ml-auto rounded-full border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400;
   }
 
   .sidebar-close {
-    @apply hidden shrink-0 rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white;
+    @apply hidden shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white;
   }
 
   .app-sidebar.is-open .sidebar-close {

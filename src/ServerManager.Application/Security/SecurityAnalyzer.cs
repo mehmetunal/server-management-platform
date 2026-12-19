@@ -14,6 +14,8 @@ public static class SecurityAnalyzer
     public const string DiskCategory = "Disk";
 
     public const int FailedLoginWarningThreshold = 200;
+    public const int DokployPanelPort = 3000;
+    public const string DokployServiceName = "dokploy";
     public const int CriticalPenalty = 25;
     public const int WarningPenalty = 10;
 
@@ -27,6 +29,9 @@ public static class SecurityAnalyzer
         var riskyExposed = AddPorts(facts, findings);
         AddFirewall(facts, findings, riskyExposed);
         AddDocker(facts, findings);
+        // Container üzerinden açılan riskli servis bulunduysa "riskli servis açık değil" sonucu yanıltıcı olur.
+        if (findings.Exists(f => f.Key.StartsWith("docker.exposed.", StringComparison.Ordinal)))
+            findings.RemoveAll(f => f.Key == "ports.risky");
         AddUpdates(facts, findings);
         AddUsers(facts, findings);
         AddDisk(facts, findings);
@@ -272,17 +277,73 @@ public static class SecurityAnalyzer
             return;
         }
 
-        var open = docker.PublishedPorts.Where(p => p.HostAddress is "0.0.0.0" or "::" or "").ToList();
+        var open = docker.PublishedPorts.Where(p => p.IsOpenToNetwork).ToList();
         if (open.Count == 0)
             return;
 
+        AddExposedContainerServices(open, findings);
+        AddDokployPanel(open, findings);
+
         var ufwActive = facts.Firewall.Tools.Any(t => t.Name == "ufw" && t.Active == true);
-        var list = string.Join(", ", open.Take(15).Select(p => $"{p.Container} {p.HostPort}→{p.ContainerPort}/{p.Protocol}"));
+        var list = string.Join(", ", open.Take(15).Select(p => $"{p.Container} {p.HostPort}→{p.ContainerPort}/{p.Protocol}{(p.Ingress ? " (Swarm)" : string.Empty)}"));
         findings.Add(new("docker.published", DockerCategory, "Container'ların ağa açtığı portlar", SecurityCheckStatus.Info,
             $"Tüm arayüzlerde yayınlanan portlar: {list}{(open.Count > 15 ? "…" : string.Empty)}." +
             (ufwActive ? " Docker bu portlar için ufw kurallarını atlar (iptables DOCKER zinciri)." : string.Empty),
             "Yalnızca reverse proxy üzerinden erişilmesi gereken servisleri 127.0.0.1:PORT:PORT şeklinde yayınlayın; kısıtlama için DOCKER-USER zincirini kullanın."));
     }
+
+    /// <summary>
+    /// Container'ın içindeki riskli servis (veritabanı, Redis…) farklı bir host portundan (ör. 63790→6379) ya da
+    /// Swarm ingress ile (ss listesinde görünmez) yayınlandığında port taraması bunu kaçırır; burada yakalanır.
+    /// </summary>
+    private static void AddExposedContainerServices(IReadOnlyList<PublishedPort> open, List<SecurityFinding> findings)
+    {
+        foreach (var port in open.OrderBy(p => p.HostPort))
+        {
+            // Host portu riskli ve soket olarak dinleniyorsa ports.{port} bulgusu zaten üretildi.
+            if (!port.Ingress && PortCatalog.Find(port.HostPort)?.Risk is not null)
+                continue;
+
+            var known = PortCatalog.Find(port.ContainerPort) is { Risk: not null } inner ? inner
+                : port.Ingress ? PortCatalog.Find(port.HostPort) : null;
+            if (known?.Risk is not { } risk)
+                continue;
+
+            var key = $"docker.exposed.{port.ServiceName}.{port.HostPort}.{port.Protocol}";
+            if (findings.Any(f => f.Key == key))
+                continue;
+
+            var renumbered = port.HostPort != port.ContainerPort
+                ? $" Port numarasını değiştirmek ({port.ContainerPort} yerine {port.HostPort}) koruma sağlamaz; tarayıcılar tüm portları dener."
+                : string.Empty;
+            var ingress = port.Ingress ? " Swarm ingress ile yayınlandığı için ss/netstat listesinde görünmez." : string.Empty;
+
+            findings.Add(new(key, DockerCategory,
+                $"{known.Service} container'ı ağa açık ({port.HostPort}/{port.Protocol})", risk,
+                $"{port.Container} container'ı {port.ContainerPort} portunu {port.HostPort} üzerinden tüm arayüzlere yayınlıyor.{ingress}{renumbered} {known.Note}",
+                "Uygulamalar bu servise Docker ağı üzerinden (servis adı ile) bağlansın ve dış port yayınını kaldırın. " +
+                "Uzaktan erişim gerekiyorsa yalnızca belirli IP'lere izin veren bir proxy (ör. Traefik ipAllowList) veya SSH tüneli kullanın.",
+                port.Ingress ? PublishRemoveCommand(port, hostMode: false) : null));
+        }
+    }
+
+    /// <summary>Dokploy paneli kurulumda 3000 portunu düz HTTP ile açar; alan adı bağlandıktan sonra kapatılmalıdır.</summary>
+    private static void AddDokployPanel(IReadOnlyList<PublishedPort> open, List<SecurityFinding> findings)
+    {
+        var panel = open.FirstOrDefault(p => p.ContainerPort == DokployPanelPort
+            && string.Equals(p.ServiceName, DokployServiceName, StringComparison.OrdinalIgnoreCase));
+        if (panel is null)
+            return;
+
+        findings.Add(new("docker.dokploy-panel", DockerCategory,
+            $"Dokploy paneli şifresiz HTTP ile açık ({panel.HostPort}/tcp)", SecurityCheckStatus.Warning,
+            $"Dokploy paneli {panel.HostPort} portundan HTTPS olmadan erişilebilir; giriş bilgileri ve oturum çerezi şifrelenmeden gider.",
+            "Panele bir alan adı bağlayıp HTTPS ile erişin, ardından 3000 portunun yayınını kaldırın. Komut çalışırken panel birkaç saniye yeniden başlar.",
+            PublishRemoveCommand(panel, hostMode: !panel.Ingress)));
+    }
+
+    private static string PublishRemoveCommand(PublishedPort port, bool hostMode) =>
+        $"docker service update --detach --publish-rm published={port.HostPort},target={port.ContainerPort}{(hostMode ? ",mode=host" : string.Empty)} {port.ServiceName}";
 
     private static void AddUpdates(SecurityFacts facts, List<SecurityFinding> findings)
     {

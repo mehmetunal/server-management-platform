@@ -11,7 +11,7 @@
       @apply border-brand-500 text-brand-700 ring-2 ring-brand-500/20 dark:text-brand-300;
 
       .wizard-step-marker {
-        @apply bg-brand-600 text-white;
+        @apply bg-brand-600 text-brand-fg;
       }
     }
 

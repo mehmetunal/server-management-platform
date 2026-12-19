@@ -1,0 +1,233 @@
+@using ServerManager.Application.DatabaseAccess
+@using ServerManager.Domain.Enums
+@model ServerDatabasesPageViewModel
+@{
+    var page = Model.Page;
+    var server = page.Server;
+    var form = Model.Form;
+    var result = Model.Result;
+    ViewData["Title"] = $"{server.Name} · Veritabanları";
+    ViewData["Page"] = "server-databases";
+
+    var shortcuts = new (DatabaseShortcut Key, string Icon, string Lead)[]
+    {
+        (DatabaseShortcut.ListLogins, "list", "Kullanıcıları, kapalı girişleri ve yöneticileri gör"),
+        (DatabaseShortcut.CreateUser, "plus", "Tek veritabanına yetkili uygulama kullanıcısı"),
+        (DatabaseShortcut.ResetPassword, "key", "Güçlü yeni parola üret, bir kez göster"),
+        (DatabaseShortcut.DisableLogin, "lock", "Ör. sa / root girişini kapat; kullanıcı silinmez"),
+        (DatabaseShortcut.EnableLogin, "check-circle", "Kapatılmış girişi yeniden aç")
+    };
+    var needsTarget = DatabaseAccessRules.NeedsTargetUser(form.Shortcut);
+    var routeBase = new Dictionary<string, string?>
+    {
+        ["id"] = server.Id.ToString(),
+        ["Engine"] = form.Engine.ToString(),
+        ["ContainerName"] = form.ContainerName,
+        ["AdminUser"] = form.AdminUser
+    };
+    string ShortcutUrl(DatabaseShortcut shortcut, string? target = null)
+    {
+        var values = new Dictionary<string, string?>(routeBase) { ["Shortcut"] = shortcut.ToString() };
+        if (target is not null) values["TargetUser"] = target;
+        return Url.Action("Index", values)!;
+    }
+}
+
+<partial name="_ServerHeader" model="page" />
+
+<div class="db-shortcuts" role="tablist" aria-label="Veritabanı kısayolları">
+    @foreach (var item in shortcuts)
+    {
+        var active = item.Key == form.Shortcut;
+        <a href="@ShortcutUrl(item.Key)" class="db-shortcut @(active ? "is-active" : "")" aria-current="@(active ? "true" : null)" title="@item.Lead">
+            <span class="db-shortcut-icon">@Icons.Render(item.Icon, "h-4 w-4")</span>
+            <span class="min-w-0">
+                <span class="db-shortcut-title">@DatabaseAccessRules.DisplayName(item.Key)</span>
+                <span class="db-shortcut-lead">@item.Lead</span>
+            </span>
+        </a>
+    }
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert-error mb-4" role="alert">@Model.Error</div>
+}
+
+@if (result is not null && result.Logins.Count == 0 && result.GeneratedPassword is null)
+{
+    <div class="alert-success mb-4" role="status">@result.Message</div>
+}
+
+@if (result?.GeneratedPassword is { } generated)
+{
+    <section class="panel mb-6 db-secret" aria-live="polite">
+        <div class="panel-header">
+            <h2 class="panel-title">@Icons.Render("key", "h-4 w-4 inline") Yeni parola: yalnızca bu kez gösterilir</h2>
+            <span class="badge-warning">Kaydedilmedi</span>
+        </div>
+        <div class="panel-body space-y-4">
+            <p class="text-sm text-slate-600 dark:text-slate-400">@result.Message Parola panelde saklanmaz; sayfadan ayrılınca bir daha görüntülenemez. Şifre yöneticinize veya uygulamanın gizli ortam değişkenine kaydedin.</p>
+            <div class="db-secret-row">
+                <span class="db-secret-label">Kullanıcı</span>
+                <code class="db-secret-value">@result.TargetUser</code>
+                <button type="button" class="btn-ghost btn-sm" data-copy="@result.TargetUser" title="Kullanıcı adını kopyala">@Icons.Render("copy", "h-4 w-4")</button>
+            </div>
+            <div class="db-secret-row">
+                <span class="db-secret-label">Parola</span>
+                <code class="db-secret-value" data-secret-value data-secret="@generated">••••••••••••••••</code>
+                <button type="button" class="btn-ghost btn-sm" data-secret-toggle title="Parolayı göster / gizle">@Icons.Render("eye", "h-4 w-4")</button>
+                <button type="button" class="btn-ghost btn-sm" data-copy="@generated" title="Parolayı kopyala">@Icons.Render("copy", "h-4 w-4")</button>
+            </div>
+            @if (form.Engine == BackupDatabaseEngine.SqlServer)
+            {
+                <div class="db-secret-row">
+                    <span class="db-secret-label">Bağlantı</span>
+                    <code class="db-secret-value">User Id=@result.TargetUser;Password=••••••;</code>
+                    <button type="button" class="btn-ghost btn-sm" data-copy="User Id=@result.TargetUser;Password=@generated;" title="Bağlantı dizesi parçasını kopyala">@Icons.Render("copy", "h-4 w-4")</button>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+<div class="db-layout">
+    <section class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">@DatabaseAccessRules.DisplayName(form.Shortcut)</h2>
+            <span class="badge-neutral" title="Yönetici parolası yalnızca bu istek için kullanılır">@Icons.Render("lock", "h-3 w-3") Parola saklanmaz</span>
+        </div>
+        <form method="post" asp-action="Execute" asp-route-id="@server.Id" class="panel-body space-y-5" autocomplete="off" data-db-form>
+            <input type="hidden" asp-for="Form.Shortcut" name="Shortcut" />
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="form-label" for="Engine">Veritabanı</label>
+                    <select id="Engine" name="Engine" class="form-control">
+                        @foreach (var engine in DatabaseAccessRules.SupportedEngines)
+                        {
+                            <option value="@engine" selected="@(engine == form.Engine)">@DatabaseAccessRules.DisplayName(engine)</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="ContainerName">Container</label>
+                    <input id="ContainerName" name="ContainerName" value="@form.ContainerName" class="form-control form-control-mono" placeholder="ör. mssql-iokfme (boş: sunucuda kurulu)" maxlength="128" spellcheck="false" />
+                    <p class="form-hint">Docker sekmesindeki container adı. Komut <code>docker exec</code> ile container içinde çalışır.</p>
+                </div>
+                <div>
+                    <label class="form-label" for="AdminUser">Yönetici kullanıcı</label>
+                    <input id="AdminUser" name="AdminUser" value="@form.AdminUser" class="form-control form-control-mono" placeholder="ör. mehmet_admin" maxlength="64" spellcheck="false" autocomplete="off" required />
+                </div>
+                <div>
+                    <label class="form-label" for="AdminPassword">Yönetici parolası</label>
+                    <input id="AdminPassword" name="AdminPassword" type="password" class="form-control" maxlength="@DatabaseAccessRules.MaxPasswordLength" autocomplete="new-password" required />
+                    <p class="form-hint">Saklanmaz, loglanmaz; komut satırına değil şifreli SSH kanalından stdin ile gider.</p>
+                </div>
+            </div>
+
+            @if (needsTarget)
+            {
+                <div class="grid gap-4 border-t border-slate-200 pt-5 sm:grid-cols-2 dark:border-slate-800">
+                    <div>
+                        <label class="form-label" for="TargetUser">Kullanıcı adı</label>
+                        <input id="TargetUser" name="TargetUser" value="@form.TargetUser" class="form-control form-control-mono" placeholder="ör. app_tavla" maxlength="64" pattern="[A-Za-z_][A-Za-z0-9_]{0,63}" spellcheck="false" required />
+                        <p class="form-hint">Harfle başlar; harf, rakam ve _ içerir.</p>
+                    </div>
+                    <div data-mysql-only hidden="@(form.Engine != BackupDatabaseEngine.MySql)">
+                            <label class="form-label" for="TargetHost">Host</label>
+                            <input id="TargetHost" name="TargetHost" value="@form.TargetHost" class="form-control form-control-mono" placeholder="%" maxlength="255" spellcheck="false" />
+                            <p class="form-hint">MySQL hesabının host kısmı; boşsa <code>%</code>.</p>
+                    </div>
+                    @if (form.Shortcut == DatabaseShortcut.CreateUser)
+                    {
+                        <div>
+                            <label class="form-label" for="DatabaseName">Veritabanı adı</label>
+                            <input id="DatabaseName" name="DatabaseName" value="@form.DatabaseName" class="form-control form-control-mono" placeholder="ör. game_tavla" maxlength="128" spellcheck="false" required />
+                            <p class="form-hint">Kullanıcı yalnızca bu veritabanına erişir; sunucu geneli yetki verilmez.</p>
+                        </div>
+                        <div>
+                            <label class="form-label" for="AccessLevel">Yetki</label>
+                            <select id="AccessLevel" name="AccessLevel" class="form-control">
+                                @foreach (var level in Enum.GetValues<DatabaseAccessLevel>())
+                                {
+                                    <option value="@level" selected="@(level == form.AccessLevel)">@DatabaseAccessRules.DisplayName(level)</option>
+                                }
+                            </select>
+                            <p class="form-hint">Migration çalıştıran uygulamalar için "Sahip"; diğerlerinde en az yetkiyi seçin.</p>
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (DatabaseShortcutForm.NeedsConfirmation(form.Shortcut))
+            {
+                <label class="check-inline rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    <input type="checkbox" name="Confirm" value="true" class="form-check" required />
+                    <span>@(form.Shortcut == DatabaseShortcut.ResetPassword
+                        ? "Eski parola hemen geçersiz olur; bu kullanıcıyla bağlanan uygulamaları yeni parolayla güncelleyeceğim."
+                        : "Bu kullanıcıyla bağlanan uygulamalar bağlanamaz hale gelir; başka bir yönetici hesabım olduğunu doğruladım.")</span>
+                </label>
+            }
+
+            <div class="flex items-center justify-end gap-2 border-t border-slate-200 pt-5 dark:border-slate-800">
+                <button type="submit" class="@(form.Shortcut == DatabaseShortcut.DisableLogin ? "btn-danger" : "btn-primary")" data-db-submit>
+                    <span class="spinner" data-spinner hidden></span>
+                    @DatabaseAccessRules.DisplayName(form.Shortcut)
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <aside class="panel h-fit">
+        <div class="panel-header"><h2 class="panel-title">@Icons.Render("shield", "h-4 w-4 inline") Güvenlik</h2></div>
+        <ul class="panel-body db-rules">
+            <li>Parolalar panelde kriptografik olarak, 32 karakter üretilir; bir kez gösterilir.</li>
+            <li>Yönetici ve yeni parolalar komut satırına, loglara ve audit kaydına yazılmaz.</li>
+            <li>PostgreSQL'e düz parola değil SCRAM-SHA-256 özeti gönderilir.</li>
+            <li>Yeni kullanıcı yalnızca tek veritabanına erişir; sa, root, postgres gibi adlar ve sistem veritabanları engellenir.</li>
+            <li>Bağlandığınız yönetici hesabı kapatılamaz (kilitlenmeyi önler).</li>
+            <li>Her değişiklik kimin yaptığıyla birlikte audit'e yazılır.</li>
+        </ul>
+    </aside>
+</div>
+
+@if (result is { Logins.Count: > 0 })
+{
+    <section class="panel mt-6">
+        <div class="panel-header">
+            <h2 class="panel-title">Kullanıcılar</h2>
+            <span class="text-xs text-slate-500">@result.Message</span>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Kullanıcı</th><th>Durum</th><th>Yetki</th><th class="text-right">Kısayollar</th></tr></thead>
+                <tbody>
+                    @foreach (var login in result.Logins)
+                    {
+                        var name = login.Name.Split('@')[0];
+                        <tr>
+                            <td class="font-mono text-xs">@login.Name</td>
+                            <td>@if (login.IsDisabled) { <span class="badge-neutral">Kapalı</span> } else { <span class="badge-success">Açık</span> }</td>
+                            <td>@if (login.IsAdministrator) { <span class="@(login.IsDisabled ? "badge-neutral" : "badge-warning")" title="Sunucu geneli yönetici">Yönetici</span> }</td>
+                            <td class="text-right whitespace-nowrap">
+                                @if (DatabaseAccessRules.IsValidUserName(name))
+                                {
+                                    <a href="@ShortcutUrl(DatabaseShortcut.ResetPassword, name)" class="btn-ghost btn-sm" title="Bu kullanıcının parolasını yenile">@Icons.Render("key", "h-4 w-4")</a>
+                                    @if (login.IsDisabled)
+                                    {
+                                        <a href="@ShortcutUrl(DatabaseShortcut.EnableLogin, name)" class="btn-ghost btn-sm" title="Girişi aç">@Icons.Render("check-circle", "h-4 w-4")</a>
+                                    }
+                                    else
+                                    {
+                                        <a href="@ShortcutUrl(DatabaseShortcut.DisableLogin, name)" class="btn-ghost-danger btn-sm" title="Girişi kapat">@Icons.Render("lock", "h-4 w-4")</a>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

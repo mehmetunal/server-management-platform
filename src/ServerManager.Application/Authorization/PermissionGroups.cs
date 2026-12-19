@@ -15,6 +15,7 @@ public static class PermissionGroups
         ("file", "Dosyalar"),
         ("deployment", "Deployment"),
         ("services", "Servisler"),
+        ("database", "Veritabanları"),
         ("alert", "Alarmlar ve izleme"),
         ("backup", "Yedekleme"),
         ("security", "Güvenlik"),

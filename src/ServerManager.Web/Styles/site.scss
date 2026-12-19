@@ -1,6 +1,7 @@
 // Önce Sass, ardından Tailwind ile derlenir: npm run build:css (scripts/build-styles.mjs).
 // Sayfaya özgü stiller Styles/pages/<sayfa>.scss dosyalarındadır.
 
+@use "base/tokens";
 @use "base/base";
 @use "layout/shell";
 @use "layout/sidebar";
@@ -30,18 +31,36 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+// Siyah-beyaz (Dokploy tarzı) tema.
+// brand: açık temada siyah, koyu temada beyaz olan vurgu rengi; değerler base/_tokens.scss'te tema ile değişir.
+// slate: mavimsiz nötr gri; mevcut 1.100+ slate sınıfı bu sayede tek yerden siyah-beyaza döner.
+@theme inline {
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+  --color-brand-fg: var(--brand-fg);
+}
+
 @theme {
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-300: #a5b4fc;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
-  --color-brand-950: #1e1b4b;
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f4f4f4;
+  --color-slate-200: #e6e6e6;
+  --color-slate-300: #d4d4d4;
+  --color-slate-400: #a1a1a1;
+  --color-slate-500: #737373;
+  --color-slate-600: #525252;
+  --color-slate-700: #3a3a3a;
+  --color-slate-800: #262626;
+  --color-slate-900: #141414;
+  --color-slate-950: #0a0a0a;
 
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;

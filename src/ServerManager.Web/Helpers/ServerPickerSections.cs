@@ -48,6 +48,10 @@ public static class ServerPickerSections
         "cleanup", "Temizlik", "Kullanılmayan Docker kaynaklarını, eski logları ve önbellekleri temizlemek istediğiniz sunucuyu seçin.",
         "trash", "ServerCleanup", "Index", "Temizliği aç");
 
+    public static readonly ServerPickerSection Databases = new(
+        "databases", "Veritabanı kısayolları", "Veritabanı kullanıcısı eklemek, parola yenilemek veya girişi kapatmak istediğiniz sunucuyu seçin.",
+        "database", "ServerDatabases", "Index", "Kısayolları aç");
+
     public static readonly ServerPickerSection Metrics = new(
         "metrics", "Metrikler", "CPU, RAM, disk ve ağ grafiklerini görmek istediğiniz sunucuyu seçin. Listede son ölçülen değerler görünür.",
         "chart", "Servers", "Metrics", "Grafikleri aç");

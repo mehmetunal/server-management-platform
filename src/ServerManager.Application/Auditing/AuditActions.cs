@@ -129,6 +129,10 @@ public static class AuditActions
     public const string SystemServiceControl = "system.service_control";
     public const string SystemProcessSignal = "system.process_signal";
     public const string ServerCleanup = "server.cleanup";
+    public const string DatabaseUserCreate = "database.user_create";
+    public const string DatabasePasswordReset = "database.password_reset";
+    public const string DatabaseLoginDisable = "database.login_disable";
+    public const string DatabaseLoginEnable = "database.login_enable";
 
     public const string ServerGroupCreate = "server_group.create";
     public const string ServerGroupUpdate = "server_group.update";
@@ -269,6 +273,10 @@ public static class AuditActions
         [SystemServiceControl] = "Sunucu servisi başlatma / durdurma / yeniden başlatma",
         [SystemProcessSignal] = "Process sonlandırma",
         [ServerCleanup] = "Sunucu temizliği",
+        [DatabaseUserCreate] = "Veritabanı kullanıcısı ekleme",
+        [DatabasePasswordReset] = "Veritabanı parolası yenileme",
+        [DatabaseLoginDisable] = "Veritabanı girişini kapatma",
+        [DatabaseLoginEnable] = "Veritabanı girişini açma",
         [ServerGroupCreate] = "Sunucu grubu ekleme",
         [ServerGroupUpdate] = "Sunucu grubu güncelleme",
         [ServerGroupDelete] = "Sunucu grubu silme",
