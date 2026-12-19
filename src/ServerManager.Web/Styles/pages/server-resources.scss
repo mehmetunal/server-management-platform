@@ -134,7 +134,7 @@
   @apply rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800;
 
   &.is-active {
-    @apply bg-brand-600 text-white hover:bg-brand-600 dark:text-white dark:hover:bg-brand-600;
+    @apply bg-brand-600 text-brand-fg hover:bg-brand-600 dark:hover:bg-brand-600;
   }
 }
 

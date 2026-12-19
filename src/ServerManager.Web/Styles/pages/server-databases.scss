@@ -1,0 +1,62 @@
+// Sunucu > Veritabanları: kısayol kartları, form ve tek seferlik parola paneli.
+
+.db-shortcuts {
+  @apply mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5;
+}
+
+.db-shortcut {
+  @apply flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-slate-600;
+
+  &.is-active {
+    @apply border-slate-900 ring-1 ring-slate-900 dark:border-white dark:ring-white;
+  }
+}
+
+.db-shortcut-icon {
+  @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 dark:border-slate-800 dark:text-slate-200;
+
+  .db-shortcut.is-active & {
+    @apply border-transparent bg-brand-600 text-brand-fg;
+  }
+}
+
+.db-shortcut-title {
+  @apply block text-sm font-medium text-slate-900 dark:text-white;
+}
+
+.db-shortcut-lead {
+  @apply mt-0.5 block text-xs text-slate-500 dark:text-slate-400;
+}
+
+.db-layout {
+  @apply grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem];
+}
+
+.db-rules {
+  @apply space-y-3 text-sm text-slate-600 dark:text-slate-400;
+
+  li {
+    @apply relative pl-4;
+
+    &::before {
+      content: "";
+      @apply absolute left-0 top-2 h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white;
+    }
+  }
+}
+
+.db-secret {
+  @apply border-slate-900 dark:border-white;
+}
+
+.db-secret-row {
+  @apply flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-black;
+}
+
+.db-secret-label {
+  @apply w-20 shrink-0 text-xs font-medium text-slate-500;
+}
+
+.db-secret-value {
+  @apply min-w-0 flex-1 truncate font-mono text-sm text-slate-900 dark:text-white;
+}

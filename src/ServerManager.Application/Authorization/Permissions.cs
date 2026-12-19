@@ -86,6 +86,9 @@ public static class Permissions
     public const string ServicesConsole = "services.console";
     public const string ServicesRevealSecrets = "services.reveal_secrets";
 
+    /// <summary>Veritabanı kullanıcı kısayolları. Varsayılan olarak yalnızca SuperAdmin'dedir.</summary>
+    public const string DatabaseUsers = "database.users";
+
     public static readonly IReadOnlyList<string> All =
     [
         DashboardView,
@@ -143,7 +146,8 @@ public static class Permissions
         ServicesView,
         ServicesManage,
         ServicesConsole,
-        ServicesRevealSecrets
+        ServicesRevealSecrets,
+        DatabaseUsers
     ];
 
     public static readonly IReadOnlyDictionary<string, string> DisplayNames = new Dictionary<string, string>
@@ -203,6 +207,7 @@ public static class Permissions
         [ServicesView] = "Servisleri (veritabanı ve uygulamalar), loglarını ve işlem geçmişini görüntüleme",
         [ServicesManage] = "Servis kurma, ayarlarını değiştirip yeniden oluşturma, sürüm yükseltme, durdurma ve kaldırma",
         [ServicesConsole] = "Servis konsolunu açma (psql, mysql, redis-cli …)",
-        [ServicesRevealSecrets] = "Servis parolalarını ve parolalı bağlantı adreslerini görüntüleme"
+        [ServicesRevealSecrets] = "Servis parolalarını ve parolalı bağlantı adreslerini görüntüleme",
+        [DatabaseUsers] = "Veritabanı kullanıcı kısayolları (kullanıcı ekleme, parola yenileme, girişi kapatma/açma)"
     };
 }

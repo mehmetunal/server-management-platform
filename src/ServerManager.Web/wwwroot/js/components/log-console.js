@@ -2,7 +2,7 @@ const THEME = {
     background: '#0b1020',
     foreground: '#e2e8f0',
     cursor: '#0b1020',
-    selectionBackground: '#4f46e580'
+    selectionBackground: '#ffffff40'
 };
 
 /** Uzun süren işlemlerin çıktısı için salt okunur xterm ekranı (.log-console); kullanıcı girdisi sunucuya gitmez. */

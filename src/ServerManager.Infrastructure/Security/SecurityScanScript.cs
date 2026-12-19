@@ -61,6 +61,7 @@ internal static class SecurityScanScript
           if [ -r /etc/docker/daemon.json ]; then echo "##daemon.json"; head -c 8000 /etc/docker/daemon.json; echo; echo "##end"; fi
           D=$($TO docker ps --format "{{.Names}}|{{.Ports}}" 2>/dev/null)
           if [ $? -eq 0 ]; then echo access=1; printf "%s\n" "$D" | head -n 200 | sed "s/^/ctr=/"; else echo access=0; fi
+          SV=$($TO docker service ls --format "{{.Name}}|{{.Ports}}" 2>/dev/null) && printf "%s\n" "$SV" | grep "|." | head -n 200 | sed "s/^/svc=/"
         fi
         echo @@sm:updates
         if command -v apt-get >/dev/null 2>&1; then

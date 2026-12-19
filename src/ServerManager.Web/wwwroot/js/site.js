@@ -1,3 +1,4 @@
+import { initTabStrips } from './components/tab-strip.js';
 import { initTooltips } from './components/tooltip.js';
 import { showPendingFlash } from './core/notify.js';
 import { activatePageScope } from './core/page-scope.js';
@@ -13,6 +14,7 @@ initTheme({ onChange: () => closeAllDropdowns() });
 initSidebar();
 initLogout();
 initTooltips();
+initTabStrips();
 showPendingFlash();
 initAlertBell();
 // Kabuk dinleyicileri yukarıda, sayfa kapsamı dışında bağlandı. Sekme geçişi onları kesmez.

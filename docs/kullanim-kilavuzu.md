@@ -447,6 +447,41 @@ Eklentiler **Servis ekle** sayfasına yeni servis türleri ekleyebilir. Örneği
 
 Root olmayan kullanıcıyla yapılan tarama "Kısıtlı" etiketi alır. Otomatik tarama aralığı **Ayarlar → Güvenlik taraması**ndadır (varsayılan 24 saat, 0 = kapalı).
 
+### Docker, Swarm ve Dokploy kontrolleri
+
+Tarama, sunucuda dinlenen soketlerin yanında Docker'ın yayınladığı portlara da bakar:
+
+- **Port numarası değiştirilmiş veritabanı:** Redis'in `63790→6379` gibi farklı bir porttan açılması da kritik sayılır. Port numarasını değiştirmek koruma sağlamaz.
+- **Swarm ingress portları:** `docker service ls` ile okunur. Bu portlar `ss`/`netstat` listesinde görünmez. Önerilen düzeltme `docker service update --publish-rm ...` komutudur.
+- **Dokploy paneli (3000):** Panel düz HTTP ile açıksa uyarı verilir. Alan adı + HTTPS bağlandıktan sonra port yayını kaldırılmalıdır.
+
+### Veritabanı kullanıcı kısayolları {#veritabani-kisayollari}
+
+Sunucu sayfasındaki **Veritabanları** sekmesi (menüde **Veritabanı kullanıcıları**) SQL Server, PostgreSQL ve MySQL / MariaDB için şu kısayolları sunar:
+
+| Kısayol | Ne yapar |
+| --- | --- |
+| Kullanıcıları listele | Hesapları, kapalı girişleri ve sunucu yöneticilerini gösterir (salt okunur). |
+| Kullanıcı ekle | Yalnızca tek veritabanına yetkili uygulama kullanıcısı oluşturur. Yetki seviyesi salt okuma, okuma-yazma veya sahiptir. |
+| Parola yenile | Güçlü yeni parola üretir ve bir kez gösterir. Eski parola hemen geçersiz olur. |
+| Girişi kapat / aç | Örneğin `sa` veya `root` girişini kapatır. Kullanıcı silinmez. |
+
+Güvenlik kuralları:
+
+- **Yetki:** Kısayollar `database.users` izni ister. Varsayılan olarak yalnızca SuperAdmin'dedir.
+- **Parola üretimi:** Parolalar panelde kriptografik olarak, 32 karakter üretilir. Yalnızca sonuç ekranında bir kez gösterilir; hiçbir yerde saklanmaz.
+- **Yönetici parolası:** Her işlemde yeniden istenir. Saklanmaz, forma geri yazılmaz, sorgu dizesinden kabul edilmez.
+- **Parolaların taşınması:**
+  - Parolalar ve SQL stdin ile gider; komut satırında ve process listesinde görünmez.
+  - Sunucudan dönen hata metinlerinde parolalar `***` ile maskelenir.
+  - PostgreSQL'e düz parola değil SCRAM-SHA-256 özeti gönderilir.
+- **Ad kontrolleri:** Kullanıcı ve veritabanı adları dar bir kalıpla doğrulanır ve SQL'de ayrıca tırnaklanır.
+  - `sa`, `root`, `postgres` gibi ayrıcalıklı adlar oluşturulamaz.
+  - Sistem veritabanlarına kullanıcı açılamaz.
+  - Bağlandığınız yönetici hesabı kapatılamaz.
+- **Onay:** Parola yenileme ve girişi kapatma için onay kutusu zorunludur.
+- **Denetim kaydı:** Her değişiklik, başarılı ya da başarısız, audit'e yazılır. Kayıtta parola bulunmaz.
+
 ## 17. Kullanıcılar, roller ve yetkiler {#kullanicilar}
 
 **Kullanıcılar** sayfası yalnızca kullanıcı yönetimi yetkisi (`user.manage`) olan yöneticidedir.

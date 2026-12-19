@@ -1,6 +1,7 @@
 import { on, qs, qsa } from '../core/dom.js';
 
 const STORAGE_KEY = 'sm-sidebar';
+const SCROLL_KEY = 'sm-sidebar-scroll';
 const desktopQuery = window.matchMedia('(min-width: 1024px)');
 
 export function initSidebar() {
@@ -45,7 +46,13 @@ export function initSidebar() {
         paint();
     });
 
+    // Menü kaydırma konumu sayfa geçişinde korunur (geri yükleme: _Sidebar.cshtml).
+    const nav = qs('[data-sidebar-nav]', sidebar);
+    const saveScroll = () => { if (nav) sessionStorage.setItem(SCROLL_KEY, String(Math.round(nav.scrollTop))); };
+    window.addEventListener('pagehide', saveScroll);
+
     qsa('a', sidebar).forEach(link => link.addEventListener('click', () => {
+        saveScroll();
         if (!desktopQuery.matches) {
             sidebar.classList.remove('is-open');
             paint();

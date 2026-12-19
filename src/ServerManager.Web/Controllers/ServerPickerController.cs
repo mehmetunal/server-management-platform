@@ -66,6 +66,10 @@ public class ServerPickerController : Controller
     public Task<IActionResult> Resources([FromQuery] ServerFilterDto filter, CancellationToken cancellationToken) =>
         PickAsync(ServerPickerSections.Resources, filter, cancellationToken);
 
+    [HttpGet, HasPermission(Permissions.DatabaseUsers)]
+    public Task<IActionResult> Databases([FromQuery] ServerFilterDto filter, CancellationToken cancellationToken) =>
+        PickAsync(ServerPickerSections.Databases, filter, cancellationToken);
+
     [HttpGet, HasPermission(Permissions.ServerCleanup)]
     public Task<IActionResult> Cleanup([FromQuery] ServerFilterDto filter, CancellationToken cancellationToken) =>
         PickAsync(ServerPickerSections.Cleanup, filter, cancellationToken);

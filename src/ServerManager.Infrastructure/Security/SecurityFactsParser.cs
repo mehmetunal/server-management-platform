@@ -360,25 +360,8 @@ internal static partial class SecurityFactsParser
         }
 
         var published = new List<PublishedPort>();
-        foreach (var line in lines.Where(l => l.StartsWith("ctr=", StringComparison.Ordinal)))
-        {
-            var value = line["ctr=".Length..];
-            var separator = value.IndexOf('|');
-            if (separator <= 0)
-                continue;
-
-            var container = value[..separator];
-            foreach (Match match in PublishedPortRegex().Matches(value[(separator + 1)..]))
-            {
-                var address = match.Groups["addr"].Value.Trim('[', ']');
-                var port = new PublishedPort(container, address,
-                    int.Parse(match.Groups["host"].Value, CultureInfo.InvariantCulture),
-                    int.Parse(match.Groups["ctr"].Value, CultureInfo.InvariantCulture),
-                    match.Groups["proto"].Value);
-                if (!published.Any(p => p.Container == port.Container && p.HostPort == port.HostPort && p.Protocol == port.Protocol))
-                    published.Add(port);
-            }
-        }
+        AddPublishedPorts(lines, "ctr=", ingress: false, published);
+        AddPublishedPorts(lines, "svc=", ingress: true, published);
 
         return new DockerFacts
         {
@@ -388,6 +371,30 @@ internal static partial class SecurityFactsParser
             TlsVerify = tlsVerify,
             PublishedPorts = published
         };
+    }
+
+    /// <summary>"ad|0.0.0.0:8080->80/tcp, ..." satırlarını okur. ctr= docker ps, svc= docker service ls (Swarm ingress) çıktısıdır.</summary>
+    private static void AddPublishedPorts(IReadOnlyList<string> lines, string prefix, bool ingress, List<PublishedPort> published)
+    {
+        foreach (var line in lines.Where(l => l.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            var value = line[prefix.Length..];
+            var separator = value.IndexOf('|');
+            if (separator <= 0)
+                continue;
+
+            var name = value[..separator];
+            foreach (Match match in PublishedPortRegex().Matches(value[(separator + 1)..]))
+            {
+                var port = new PublishedPort(name, match.Groups["addr"].Value.Trim('[', ']'),
+                    int.Parse(match.Groups["host"].Value, CultureInfo.InvariantCulture),
+                    int.Parse(match.Groups["ctr"].Value, CultureInfo.InvariantCulture),
+                    match.Groups["proto"].Value,
+                    ingress);
+                if (!published.Any(p => p.Container == port.Container && p.HostPort == port.HostPort && p.Protocol == port.Protocol))
+                    published.Add(port);
+            }
+        }
     }
 
     internal static UpdateFacts ParseUpdates(IReadOnlyList<string> lines)
@@ -541,6 +548,6 @@ internal static partial class SecurityFactsParser
     [GeneratedRegex(@"(?:-H|--host)[= ](\S+)")]
     private static partial Regex DaemonHostRegex();
 
-    [GeneratedRegex(@"(?<addr>\[[0-9a-fA-F:]*\]|[0-9.]+|::):(?<host>\d+)(?:-\d+)?->(?<ctr>\d+)(?:-\d+)?/(?<proto>tcp|udp|sctp)")]
+    [GeneratedRegex(@"(?<addr>\[[0-9a-fA-F:]*\]|[0-9.]+|::|\*):(?<host>\d+)(?:-\d+)?->(?<ctr>\d+)(?:-\d+)?/(?<proto>tcp|udp|sctp)")]
     private static partial Regex PublishedPortRegex();
 }

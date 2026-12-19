@@ -4,7 +4,7 @@ import { getJson } from '../../core/http.js';
 import { onPageDispose } from '../../core/page-scope.js';
 
 // Metrik grafikleriyle aynı palet (charts.js).
-const PALETTE = ['#6366f1', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899', '#8b5cf6'];
+const PALETTE = ['#737373', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899', '#a1a1aa'];
 
 function themeColors() {
     return document.documentElement.classList.contains('dark')

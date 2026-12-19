@@ -2,7 +2,7 @@ const THEME = {
     background: '#0b1020',
     foreground: '#e2e8f0',
     cursor: '#a5b4fc',
-    selectionBackground: '#4f46e580'
+    selectionBackground: '#ffffff40'
 };
 const SEARCH_DECORATIONS = {
     matchBackground: '#854d0e',

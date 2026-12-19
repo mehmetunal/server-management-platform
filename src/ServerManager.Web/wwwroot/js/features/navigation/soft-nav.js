@@ -1,6 +1,7 @@
 import { getHtml } from '../../core/http.js';
 import { notify } from '../../core/notify.js';
 import { disposePage } from '../../core/page-scope.js';
+import { revealActiveTabs } from '../../components/tab-strip.js';
 
 const CACHE_MS = 15000;
 
@@ -139,6 +140,7 @@ async function show(url, { push }) {
         ensureStyles(doc);
         lastPath = url.pathname;
         window.scrollTo(0, 0);
+        revealActiveTabs();
 
         await ensureScripts(doc);
         if (id !== sequence) return;

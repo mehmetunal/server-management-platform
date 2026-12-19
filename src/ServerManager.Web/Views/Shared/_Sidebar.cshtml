@@ -17,20 +17,21 @@
     var canSettings = User.HasPermission(Permissions.SettingsView);
     var canManagedServices = canServers && User.HasPermission(Permissions.ServicesView);
     var canCleanup = canServers && User.HasPermission(Permissions.ServerCleanup);
+    var canDatabases = canServers && User.HasPermission(Permissions.DatabaseUsers);
 }
 <aside class="app-sidebar" data-sidebar>
-    <div class="sidebar-brand flex h-16 shrink-0 items-center gap-3 border-b border-slate-800 px-5">
-        <img src="~/images/mag-mark.png?v=3" alt="Mag Server Manager" class="h-9 w-9 shrink-0" width="36" height="36" />
+    <div class="sidebar-brand flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 px-5 dark:border-slate-800">
+        <img src="~/images/mag-mark.png?v=3" alt="Mag Server Manager" class="brand-mark h-8 w-8 shrink-0 rounded-lg" width="32" height="32" />
         <div class="sidebar-brand-copy min-w-0 flex-1">
-            <p class="truncate text-sm font-semibold text-white">@ProductInfo.Name</p>
-            <p class="text-[11px] text-slate-500">Operasyon paneli</p>
+            <p class="truncate text-sm font-semibold text-slate-900 dark:text-white">@ProductInfo.Name</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-500">Operasyon paneli</p>
         </div>
         <button type="button" class="sidebar-close" data-sidebar-toggle aria-label="Menüyü kapat" title="Menüyü kapat">
             @Icons.Render("x", "h-5 w-5")
         </button>
     </div>
 
-    <nav class="app-sidebar-nav flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
+    <nav class="app-sidebar-nav flex-1 space-y-0.5 overflow-y-auto px-3 py-3" data-sidebar-nav>
         @if (canDashboard)
         {
             <a asp-controller="Dashboard" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Dashboard")" title="Tüm sunucuların özet durumu">@Icons.Render("home") Dashboard</a>
@@ -107,6 +108,10 @@
         {
             <a asp-controller="ServerPicker" asp-action="Logs" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Logs")" title="Sunucu seçip journal ve /var/log kayıtlarını oku">@Icons.Render("document") Loglar</a>
         }
+        @if (canDatabases)
+        {
+            <a asp-controller="ServerPicker" asp-action="Databases" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Databases")" title="Veritabanı kullanıcısı ekle, parola yenile, girişi kapat">@Icons.Render("database") Veritabanı kullanıcıları</a>
+        }
         @if (canCleanup)
         {
             <a asp-controller="ServerPicker" asp-action="Cleanup" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Cleanup")" title="Sunucu seçip kullanılmayan Docker kaynaklarını, eski logları ve önbellekleri temizle">@Icons.Render("trash") Temizlik</a>
@@ -169,4 +174,17 @@
         <p class="nav-group">Yardım</p>
         <a asp-controller="Guide" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Guide")" title="Paneldeki işlerin adım adım anlatımı">@Icons.Render("book") Kullanım Kılavuzu</a>
     </nav>
+    @* Menü kaydırma konumu çizimden önce geri gelir (zıplama yok); aktif öğe her zaman görünür. Kayıt: sidebar.js *@
+    <script nonce="@Context.GetCspNonce()">
+        (function () {
+            var nav = document.querySelector('[data-sidebar-nav]');
+            if (!nav) return;
+            var saved = parseInt(sessionStorage.getItem('sm-sidebar-scroll') || '0', 10);
+            if (saved > 0) nav.scrollTop = saved;
+            var active = nav.querySelector('.nav-link.is-active');
+            if (!active) return;
+            var a = active.getBoundingClientRect(), n = nav.getBoundingClientRect();
+            if (a.top < n.top || a.bottom > n.bottom) nav.scrollTop += a.top - n.top - (n.height - a.height) / 2;
+        })();
+    </script>
 </aside>

@@ -4,12 +4,12 @@ import { formatBytes, formatNumber } from '../../core/format.js';
 import { onPageDispose } from '../../core/page-scope.js';
 
 const COLORS = {
-    cpu: '#6366f1',
+    cpu: '#737373',
     memory: '#10b981',
     disk: '#f59e0b',
     rx: '#0ea5e9',
     tx: '#ec4899',
-    load: '#8b5cf6'
+    load: '#a1a1aa'
 };
 
 const PERCENT_CHARTS = new Set(['cpu', 'memory', 'disk', 'fleet']);

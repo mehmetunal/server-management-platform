@@ -1,13 +1,33 @@
 @layer components {
+  /* Dokploy tarzı segment sekmeler: tek satır; sığmazsa yatay kayar, satır kırmaz. */
   .tab-list {
-    @apply flex flex-wrap gap-x-1 border-b border-slate-200 dark:border-slate-800;
+    @apply relative flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-950;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Taşan tarafta kenar solar: şeridin kaydırılabildiği görünür. */
+    &.fade-start {
+      mask-image: linear-gradient(to right, transparent, #000 2rem);
+    }
+
+    &.fade-end {
+      mask-image: linear-gradient(to left, transparent, #000 2rem);
+    }
+
+    &.fade-start.fade-end {
+      mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+    }
   }
 
   .tab {
-    @apply -mb-px whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-slate-500 dark:text-slate-400;
+    @apply inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:text-white;
 
     &.is-active {
-      @apply border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300;
+      @apply bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700;
     }
 
     &.is-disabled {
