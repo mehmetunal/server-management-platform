@@ -69,9 +69,33 @@ public class DokployStatusEvaluatorTests
     }
 
     [Fact]
-    public void Failing_local_health_is_degraded()
+    public void Failing_local_health_with_unreachable_address_is_degraded()
     {
-        Assert.Equal(DokployStatus.Degraded, DokployStatusEvaluator.Evaluate(Host(healthy: false), null, Reachable).Status);
+        var (status, message) = DokployStatusEvaluator.Evaluate(Host(healthy: false), null, Unreachable);
+
+        Assert.Equal(DokployStatus.Degraded, status);
+        Assert.Contains("/api/health", message);
+    }
+
+    [Fact]
+    public void Closed_local_port_is_running_when_the_domain_answers()
+    {
+        // 3000 portu kapatılıp Dokploy yalnızca alan adı (Traefik) üzerinden yayınlandığında.
+        var (status, message) = DokployStatusEvaluator.Evaluate(Host(healthy: false), null, Reachable);
+
+        Assert.Equal(DokployStatus.Running, status);
+        Assert.Contains("kayıtlı adresten doğrulandı", message);
+    }
+
+    [Fact]
+    public void Closed_local_port_does_not_hide_stopped_components()
+    {
+        var host = Host(services: [Service("dokploy"), Service("dokploy-postgres", running: 0)], healthy: false);
+
+        var (status, message) = DokployStatusEvaluator.Evaluate(host, null, Reachable);
+
+        Assert.Equal(DokployStatus.Degraded, status);
+        Assert.Contains("dokploy-postgres", message);
     }
 
     [Fact]

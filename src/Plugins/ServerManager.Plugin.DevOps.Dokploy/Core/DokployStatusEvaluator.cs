@@ -31,7 +31,9 @@ public static class DokployStatusEvaluator
         if (!dokploy.IsRunning)
             return (DokployStatus.Stopped, $"Dokploy servisi çalışmıyor ({dokploy.RunningReplicas}/{dokploy.DesiredReplicas}).");
 
-        if (!host.LocalHealthy)
+        // Panel portu (3000) güvenlik için dışarıya ve host'a kapatılmış olabilir; Dokploy alan adı (Traefik) üzerinden
+        // sağlıklı yanıt veriyorsa yerel kontrolün başarısızlığı tek başına sorun sayılmaz.
+        if (!host.LocalHealthy && probe?.IsSuccess != true)
             return (DokployStatus.Degraded, "Dokploy servisi çalışıyor ancak /api/health yanıt vermiyor.");
 
         var stopped = host.Services.Where(s => s.Name != "dokploy" && !s.IsRunning).Select(s => s.Name).ToList();
@@ -48,6 +50,8 @@ public static class DokployStatusEvaluator
         if (probe is { IsSuccess: false })
             return (DokployStatus.Degraded, $"Sunucu içinde sağlıklı ancak panelden adrese erişilemiyor: {probe.Message}");
 
-        return (DokployStatus.Running, "Dokploy çalışıyor.");
+        return host.LocalHealthy
+            ? (DokployStatus.Running, "Dokploy çalışıyor.")
+            : (DokployStatus.Running, "Dokploy çalışıyor (kayıtlı adresten doğrulandı; panel portu sunucuda yayında değil, bu güvenli bir ayardır).");
     }
 }
