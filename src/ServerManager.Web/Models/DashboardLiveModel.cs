@@ -13,6 +13,14 @@ public sealed class DashboardLiveModel
 
     public int CriticalServers { get; init; }
 
+    public int HealthyServers { get; init; }
+
+    public int WarningServers { get; init; }
+
+    public int MaintenanceServers { get; init; }
+
+    public int UnknownServers { get; init; }
+
     public int ReportingServers { get; init; }
 
     public string ReportingText { get; init; } = string.Empty;
@@ -33,6 +41,10 @@ public sealed class DashboardLiveModel
         OnlineServers = summary.OnlineServers,
         OfflineServers = summary.OfflineServers,
         CriticalServers = summary.CriticalServers,
+        HealthyServers = summary.HealthyServers,
+        WarningServers = summary.WarningServers,
+        MaintenanceServers = summary.MaintenanceServers,
+        UnknownServers = summary.UnknownServers,
         ReportingServers = summary.Resources.ReportingServers,
         ReportingText = summary.Resources.ReportingServers > 0
             ? $"{summary.Resources.ReportingServers} sunucunun ortalaması"

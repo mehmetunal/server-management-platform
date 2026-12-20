@@ -23,14 +23,15 @@ public class DashboardController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var summary = await _dashboardService.GetSummaryAsync(cancellationToken);
+        var summary = await _dashboardService.GetSummaryAsync(
+            User.HasPermission(Permissions.ServerView), User.HasPermission(Permissions.AuditView), cancellationToken);
         return View(summary);
     }
 
     [HttpGet]
     public async Task<IActionResult> Live(CancellationToken cancellationToken)
     {
-        var summary = await _dashboardService.GetSummaryAsync(cancellationToken);
+        var summary = await _dashboardService.GetSummaryAsync(includeServers: false, includeEvents: false, cancellationToken);
         return Ok(ApiResponse<DashboardLiveModel>.Success(DashboardLiveModel.From(summary)));
     }
 

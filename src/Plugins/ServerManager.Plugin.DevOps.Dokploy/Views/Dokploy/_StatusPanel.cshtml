@@ -149,10 +149,16 @@
 
         <section class="panel mt-6">
             <div class="panel-header">
-                <h2 class="panel-title">Projeler</h2>
+                <div>
+                    <h2 class="panel-title">Projeler</h2>
+                    <span class="text-xs text-slate-500 dark:text-slate-400" data-projects-updated></span>
+                </div>
                 @if (instance.HasApiKey)
                 {
-                    <button type="button" class="btn-ghost btn-sm" data-projects-refresh title="Proje listesini Dokploy API'den yeniden al">@Icons.Render("refresh", "h-4 w-4") Yenile</button>
+                    <button type="button" class="btn-ghost btn-sm" data-projects-refresh title="Projeleri ve anlık bellek kullanımını yenile">
+                        <span class="spinner" data-spinner hidden></span>
+                        @Icons.Render("refresh", "h-4 w-4") Yenile
+                    </button>
                 }
             </div>
             @if (instance.HasApiKey)
@@ -160,51 +166,15 @@
                 <div data-projects-panel data-url="@Url.Action("ProjectsPanel", new { id = Model.ServerId })">
                     <div class="empty-state">
                         <span class="spinner h-5 w-5"></span>
-                        <p>Projeler Dokploy API'den alınıyor…</p>
+                        <p>Projeler ve bellek kullanımı alınıyor…</p>
                     </div>
                 </div>
             }
             else
             {
-                <p class="panel-body text-sm text-slate-500">Projeleri görmek için Dokploy'da <span class="font-medium">Settings → Profile → API/CLI</span> bölümünden bir API anahtarı oluşturup aşağıdaki ayarlara kaydedin.</p>
+                <p class="panel-body text-sm text-slate-500">Projeleri görmek için Dokploy'da <span class="font-medium">Settings → Profile → API/CLI</span> bölümünden bir API anahtarı oluşturup @(canManage ? "Bilgileri düzenle bölümüne kaydedin." : "yöneticinizden kaydetmesini isteyin.")</p>
             }
         </section>
-
-        @if (canManage)
-        {
-            <section class="panel mt-6">
-                <div class="panel-header"><h2 class="panel-title">Bağlantı ayarları</h2></div>
-                <form class="panel-body dokploy-settings" data-dokploy-settings action="@Url.Action("Settings", new { id = Model.ServerId })" novalidate>
-                    <div>
-                        <label for="dokploy-base-url" class="form-label">Panel adresi</label>
-                        <input id="dokploy-base-url" name="BaseUrl" class="form-control form-control-mono" value="@instance.BaseUrl" placeholder="http://203.0.113.10:3000" autocomplete="off" spellcheck="false" required />
-                        <span class="field-validation-valid" data-valmsg-for="BaseUrl"></span>
-                        <p class="form-hint">Alan adı ve HTTPS tanımladıysanız o adresi yazın. Panel bu adrese sağlık kontrolü yapar.</p>
-                    </div>
-                    <div>
-                        <label for="dokploy-api-key" class="form-label">API anahtarı</label>
-                        <input id="dokploy-api-key" name="ApiKey" type="password" class="form-control form-control-mono" placeholder="@(instance.HasApiKey ? "Kayıtlı — değiştirmek için yenisini girin" : "Dokploy API anahtarı")" autocomplete="new-password" spellcheck="false" />
-                        <span class="field-validation-valid" data-valmsg-for="ApiKey"></span>
-                        <p class="form-hint">Anahtar şifrelenerek saklanır ve hiçbir yerde gösterilmez. Kaydetmeden önce Dokploy'da doğrulanır.</p>
-                    </div>
-                    <p class="alert-error" data-form-error hidden></p>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="submit" class="btn-primary" title="Adresi ve anahtarı doğrulayıp kaydet"><span class="spinner" data-spinner hidden></span>Kaydet</button>
-                        @if (instance.HasApiKey)
-                        {
-                            <button type="button" class="btn-ghost-danger" title="Kayıtlı API anahtarını sil" data-ajax-action
-                                    data-url="@Url.Action("RemoveApiKey", new { id = Model.ServerId })"
-                                    data-confirm-title="API anahtarını kaldır"
-                                    data-confirm-message="Kayıtlı Dokploy API anahtarı silinir; proje listesi ve API'den sürüm okuma devre dışı kalır."
-                                    data-confirm-label="Kaldır">
-                                <span class="spinner" data-spinner hidden></span>
-                                @Icons.Render("trash", "h-4 w-4") Anahtarı kaldır
-                            </button>
-                        }
-                    </div>
-                </form>
-            </section>
-        }
     }
 
     @if (overview.Installations.Count > 0)

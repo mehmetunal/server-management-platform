@@ -5,6 +5,9 @@ namespace ServerManager.Plugin.DevOps.Dokploy.Services;
 
 public interface IDokployRepository : IRepository<DokployInstance>
 {
+    Task<IReadOnlyList<ServerManager.Domain.Entities.ContainerMetricSample>> GetRecentMetricsAsync(
+        Guid serverId, string[] containers, DateTime since, CancellationToken cancellationToken);
+
     Task<DokployInstance?> GetByServerIdAsync(Guid serverId, CancellationToken cancellationToken = default);
 
     /// <summary>Son kurulumlar (en yeni önce); liste için çıktı alanı yüklenmez.</summary>

@@ -1,5 +1,5 @@
 @layer components {
-  /* Dokploy tarzı segment sekmeler: tek satır; sığmazsa yatay kayar, satır kırmaz. */
+  // Kısa sekme listeleri yatay kayar. Sunucu sekmeleri aşağıda ayrıca düzenlenir.
   .tab-list {
     @apply relative flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-950;
     scrollbar-width: none;
@@ -37,5 +37,41 @@
 
   .tab-lead {
     @apply mb-6 mt-3 text-sm text-slate-500 dark:text-slate-400;
+  }
+}
+
+@layer components {
+  // Sunucu bağlantıları genişliğe göre satır oluşturur. Eklentiler de aynı düzene katılır.
+  .tab-list.server-tabs {
+    @apply w-full flex-wrap gap-1 overflow-visible rounded-xl bg-white p-1.5 dark:bg-slate-900;
+
+    .tab {
+      @apply h-auto min-h-9 min-w-0 justify-center whitespace-normal rounded-lg px-3 py-1.5 text-center text-[13px] text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800;
+      overflow-wrap: anywhere;
+
+      &.is-active {
+        @apply bg-brand-600 text-brand-fg ring-0;
+      }
+    }
+  }
+
+  .server-tabs-toggle { display: none; }
+
+  @media (max-width: 767px) {
+    .has-tab-toggle .tab-list.server-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      .tab { min-height: 44px; padding-inline: 6px; }
+      .tab.is-active { grid-area: 1 / 1; }
+
+      .server-tabs-toggle {
+        @apply flex min-h-11 items-center justify-center gap-2 rounded-lg bg-slate-100 text-sm font-medium dark:bg-slate-800;
+        grid-area: 1 / 2;
+        svg { transition: transform .2s; }
+        &[aria-expanded="true"] svg { transform: rotate(180deg); }
+        &[aria-expanded="false"] ~ .tab:not(.is-active) { display: none; }
+      }
+    }
   }
 }

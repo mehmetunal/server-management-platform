@@ -1,23 +1,103 @@
-.login-card {
-  @apply rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-2xl backdrop-blur sm:p-8;
-}
-
 .login-title {
-  @apply text-lg font-semibold text-white;
+  color: #fafafa;
+  font-size: clamp(30px, 3vw, 40px);
+  letter-spacing: -.045em;
+  line-height: 1.2;
 }
 
 .login-lead {
-  @apply mt-1 text-sm text-slate-400;
+  margin-top: 10px;
+  color: #aaa;
+  font-size: 15px;
 }
 
 .login-form {
-  @apply mt-6 space-y-5;
+  display: grid;
+  margin-top: 34px;
+  gap: 22px;
+
+  .form-control {
+    height: 52px;
+    border: 1px solid #373737;
+    border-radius: 12px;
+    background: #161616;
+    color: white;
+    font-size: 16px;
+    box-shadow: inset 0 1px 3px #0001;
+
+    &::placeholder { color: #929292; font-size: 15px; }
+    &:hover { border-color: #555; }
+    &:focus { border-color: #bdbdbd; box-shadow: 0 0 0 4px #ffffff16; }
+  }
+
+  .form-check { accent-color: #f4f4f4; }
+  .field-validation-error:empty { display: none; }
+  .field-validation-error { color: #ff90a3; }
+
+  .btn-primary {
+    margin-top: 4px;
+    height: 52px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #101010;
+    background: linear-gradient(#fff, #e8e8e8);
+    box-shadow: 0 8px 32px #0006, inset 0 1px 1px #ffffff52;
+    transition: filter .2s, transform .2s;
+
+    &:hover { filter: brightness(.92); }
+    &:active { transform: scale(.99); }
+    svg { transition: transform .2s; }
+    &:hover svg { transform: translateX(4px); }
+  }
 }
 
-.login-label {
-  @apply text-slate-300;
+.login-label { color: #efefef; }
+.form-label.login-label { margin-bottom: 9px; }
+.check-inline.login-label { color: #ccc; white-space: normal; gap: 10px; }
+
+.login-input {
+  display: flex;
+  align-items: center;
+  position: relative;
+  color: #aaa;
+
+  .form-control { padding-inline: 46px; }
+  > svg { position: absolute; left: 16px; pointer-events: none; }
+  &:focus-within > svg { color: #eee; }
+}
+
+.login-reveal {
+  position: absolute;
+  right: 4px;
+  padding: 12px;
+  cursor: pointer;
+  border-radius: 8px;
+  &:hover { color: white; }
+  &[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 21px 11px;
+    transform: rotate(45deg);
+    background: currentColor;
+  }
 }
 
 .login-footnote {
-  @apply mt-6 text-center text-xs text-slate-500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 26px;
+  font-size: 13px;
+  color: #9e9e9e;
+  text-align: center;
+  svg { flex-shrink: 0; }
+}
+
+@media (max-width: 850px) {
+  .login-title, .login-lead { text-align: center; }
+  .login-lead { text-wrap: balance; }
+  .login-form { margin-top: 22px; gap: 16px; }
+  .login-footnote { font-size: 12px; }
 }

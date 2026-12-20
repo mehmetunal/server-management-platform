@@ -3,7 +3,7 @@ import { on, qsa } from '../core/dom.js';
 const THEME_KEY = 'sm-theme';
 const media = window.matchMedia('(prefers-color-scheme: dark)');
 
-const currentTheme = () => localStorage.getItem(THEME_KEY) || 'system';
+const currentTheme = () => localStorage.getItem(THEME_KEY) || 'dark';
 
 function applyTheme(theme) {
     const dark = theme === 'dark' || (theme === 'system' && media.matches);

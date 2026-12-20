@@ -18,6 +18,7 @@ public class DokployValidatorsTests
 
     [Theory]
     [InlineData("", null, "BaseUrl")]
+    [InlineData("http://panel.example.com:0", null, "BaseUrl")]
     [InlineData("javascript:alert(1)", null, "BaseUrl")]
     [InlineData("http://203.0.113.10:3000", "has space", "ApiKey")]
     public void Rejects_invalid_settings(string baseUrl, string? apiKey, string property)

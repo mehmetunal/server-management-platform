@@ -11,7 +11,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>@(string.IsNullOrEmpty(title) ? ProductInfo.Name : $"{title} · {ProductInfo.Name}")</title>
-    <link rel="icon" href="~/images/mag-mark.png?v=3" type="image/png" />
+    <link rel="icon" href="~/images/mag-mark.svg" asp-append-version="true" type="image/svg+xml" />
     <partial name="_ThemeScript" />
     @await RenderSectionAsync("Styles", required: false)
     <partial name="_PageStyles" />

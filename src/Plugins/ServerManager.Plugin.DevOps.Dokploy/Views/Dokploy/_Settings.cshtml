@@ -1,0 +1,47 @@
+@model DokployPageViewModel
+@inject Microsoft.Extensions.Options.IOptions<DokployOptions> Options
+@{
+    var address = Model.SavedInstance?.BaseUrl ?? DokployUrls.BuildDefault(Model.Page.Server.IpAddress, Options.Value.Port);
+    var hasKey = Model.SavedInstance?.HasApiKey == true;
+    var indexUrl = Url.Action("Index", new { id = Model.ServerId });
+}
+<form id="dokploy-settings" class="panel dokploy-settings" method="post" asp-action="Settings" asp-route-id="@Model.ServerId"
+      data-dokploy-settings data-index-url="@indexUrl" novalidate hidden>
+    <div class="panel-header">
+        <h2 class="panel-title">Dokploy bağlantı bilgileri</h2>
+        <span class="@(hasKey ? "badge-success" : "badge-neutral")">@(hasKey ? "Anahtar kayıtlı" : "Anahtar yok")</span>
+    </div>
+    <div class="dokploy-fields">
+        <div>
+            <label for="dokploy-base-url" class="form-label">Panel adresi ve port</label>
+            <input id="dokploy-base-url" name="BaseUrl" type="url" class="form-control form-control-mono" value="@address"
+                   maxlength="@DokployUrls.MaxLength" placeholder="http://203.0.113.10:3000" required autocomplete="off" spellcheck="false" />
+            <span class="field-validation-valid" data-valmsg-for="BaseUrl"></span>
+            <p class="form-hint">Özel portu adrese ekleyin. Örnek adres <code>http://203.0.113.10:3000</code>. Sunucunun port ayarı değişmez.</p>
+        </div>
+        <div>
+            <label for="dokploy-api-key" class="form-label">API anahtarı</label>
+            <input id="dokploy-api-key" name="ApiKey" type="password" class="form-control form-control-mono"
+                   placeholder="@(hasKey ? "Yeni anahtar" : "İsteğe bağlı")" autocomplete="new-password" spellcheck="false" />
+            <span class="field-validation-valid" data-valmsg-for="ApiKey"></span>
+            <p class="form-hint">@(hasKey
+                ? "Adres aynıysa boş bırakabilirsiniz. Adres değişirse anahtarı yeniden girin veya önce kayıtlı anahtarı kaldırın."
+                : "Yeni anahtar Dokploy üzerinden doğrulanır ve şifrelenerek saklanır.")</p>
+        </div>
+    </div>
+    <p class="alert-error mx-5 mb-4" data-form-error role="alert" hidden></p>
+    <div class="dokploy-actions">
+        @if (hasKey)
+        {
+            <button type="button" class="btn-ghost-danger mr-auto" data-ajax-action data-redirect="@indexUrl"
+                    data-url="@Url.Action("RemoveApiKey", new { id = Model.ServerId })"
+                    data-confirm-title="API anahtarı kaldırılsın mı?"
+                    data-confirm-message="Projeler ve API sürüm bilgisi artık okunamaz. Kaydedilmemiş değişiklikler iptal edilir."
+                    data-confirm-label="Kaldır">
+                @Icons.Render("trash", "h-4 w-4") Anahtarı kaldır
+            </button>
+        }
+        <button type="button" class="btn-secondary" data-cancel-dokploy>Vazgeç</button>
+        <button type="submit" class="btn-primary"><span class="spinner" data-spinner hidden></span>Kaydet</button>
+    </div>
+</form>

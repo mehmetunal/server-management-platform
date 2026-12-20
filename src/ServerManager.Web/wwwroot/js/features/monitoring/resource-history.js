@@ -2,67 +2,33 @@ import { element, qs, qsa } from '../../core/dom.js';
 import { formatBytes, formatNumber } from '../../core/format.js';
 import { getJson } from '../../core/http.js';
 import { onPageDispose } from '../../core/page-scope.js';
+import { COLORS, dataset, lineOptions } from './charts.js';
 
-// Metrik grafikleriyle aynı palet (charts.js).
-const PALETTE = ['#737373', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899', '#a1a1aa'];
-
-function themeColors() {
-    return document.documentElement.classList.contains('dark')
-        ? { text: '#94a3b8', grid: 'rgba(148, 163, 184, 0.12)' }
-        : { text: '#64748b', grid: 'rgba(100, 116, 139, 0.12)' };
-}
-
+const PALETTE = Object.values(COLORS);
 const formatPercent = value => `%${formatNumber(value ?? 0)}`;
 
 function datasets(series) {
-    return (series ?? []).map((item, index) => {
-        const color = PALETTE[index % PALETTE.length];
-        const count = item.data?.length ?? 0;
-        return {
-            label: item.name,
-            data: item.data,
-            borderColor: color,
-            backgroundColor: `${color}22`,
-            borderWidth: 2,
-            pointRadius: count > 0 && count <= 30 ? 2.5 : 0,
-            pointHoverRadius: 4,
-            tension: 0.3,
-            spanGaps: false,
-            fill: false
-        };
-    });
+    return (series ?? []).map((item, index) => ({
+        ...dataset(item.name, item.data, PALETTE[index % PALETTE.length], false),
+        spanGaps: false
+    }));
 }
 
 function chartOptions(key, onPick) {
-    const colors = themeColors();
     const format = key === 'memory' ? formatBytes : formatPercent;
-    return {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        interaction: { mode: 'index', intersect: false },
-        onClick: (event, elements, chart) => {
-            const points = chart.getElementsAtEventForMode(event, 'index', { intersect: false }, false);
-            if (points.length) onPick(points[0].index);
-        },
-        plugins: {
-            legend: { display: true, labels: { color: colors.text, boxWidth: 12, usePointStyle: true } },
-            tooltip: {
-                callbacks: {
-                    label: context => `${context.dataset.label}: ${format(context.parsed.y)}`,
-                    footer: () => 'Tıklayın: o andaki process listesi'
-                }
-            }
-        },
-        scales: {
-            x: { ticks: { color: colors.text, maxTicksLimit: 8, maxRotation: 0, autoSkip: true }, grid: { display: false } },
-            y: {
-                beginAtZero: true,
-                ticks: { color: colors.text, maxTicksLimit: 6, callback: value => format(value) },
-                grid: { color: colors.grid }
-            }
+    const options = lineOptions({
+        legend: true,
+        tick: format,
+        tooltip: {
+            label: context => `${context.dataset.label}: ${format(context.parsed.y)}`,
+            footer: () => 'İşlem listesini görmek için tıklayın'
         }
+    });
+    options.onClick = (event, elements, chart) => {
+        const points = chart.getElementsAtEventForMode(event, 'index', { intersect: false }, false);
+        if (points.length) onPick(points[0].index);
     };
+    return options;
 }
 
 function cell(text, className = '') {
@@ -138,8 +104,13 @@ export function initResourceHistory(root = qs('[data-history]')) {
     const snapshotPanel = qs('[data-history-snapshot]', root);
     let timestamps = [];
     let closed = false;
+    let historyId = 0;
+    let loading = false;
+    let snapshotId = 0;
 
     async function showSnapshot(index) {
+        if (loading) return;
+        const id = ++snapshotId;
         const at = timestamps[index];
         if (!at || !snapshotPanel) return;
         const body = qs('[data-snapshot-rows]', snapshotPanel);
@@ -148,7 +119,7 @@ export function initResourceHistory(root = qs('[data-history]')) {
         title.textContent = 'Process anlık görüntüsü yükleniyor…';
         emptyRow(body, 5, 'Yükleniyor…');
         const response = await getJson(`${snapshotUrl}?${new URLSearchParams({ at })}`);
-        if (closed) return;
+        if (closed || id !== snapshotId) return;
         if (!response.isSuccess) {
             title.textContent = 'Process anlık görüntüsü';
             emptyRow(body, 5, response.message || 'Bu zamana yakın process kaydı yok.');
@@ -171,7 +142,7 @@ export function initResourceHistory(root = qs('[data-history]')) {
                 cell(formatBytes(p.r * 1024), 'whitespace-nowrap text-right tabular-nums'));
             return tr;
         }));
-        snapshotPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        snapshotPanel.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
     }
 
     const charts = qsa('[data-history-chart]', root).map(canvas => {
@@ -184,11 +155,27 @@ export function initResourceHistory(root = qs('[data-history]')) {
     });
 
     async function load(params) {
+        const id = ++historyId;
+        snapshotId++;
+        loading = true;
+        if (snapshotPanel) snapshotPanel.hidden = true;
         charts.forEach(({ empty }) => { empty.textContent = 'Yükleniyor…'; empty.hidden = false; });
         const response = await getJson(`${historyUrl}?${new URLSearchParams(params)}`);
-        if (closed) return;
+        if (closed || id !== historyId) return;
+        loading = false;
         if (!response.isSuccess) {
-            charts.forEach(({ empty }) => { empty.textContent = response.message || 'Geçmiş alınamadı.'; empty.hidden = false; });
+            timestamps = [];
+            charts.forEach(({ chart, empty }) => {
+                chart.data.labels = [];
+                chart.data.datasets = [];
+                chart.update('none');
+                empty.textContent = response.message || 'Geçmiş alınamadı.';
+                empty.hidden = false;
+            });
+            if (description) description.textContent = 'Seçili aralık yüklenemedi.';
+            renderContainers(qs('[data-history-containers]', root), []);
+            renderProcesses(qs('[data-history-processes="cpu"]', root), [], false);
+            renderProcesses(qs('[data-history-processes="memory"]', root), [], true);
             return;
         }
         const data = response.data;
@@ -201,7 +188,7 @@ export function initResourceHistory(root = qs('[data-history]')) {
         charts.forEach(({ key, chart, empty }) => {
             chart.data.labels = data.labels;
             chart.data.datasets = datasets(key === 'memory' ? data.memory : data.cpu);
-            chart.update('none');
+            chart.update();
             empty.textContent = 'Bu aralık için container verisi yok.';
             empty.hidden = data.labels.length > 0;
         });
@@ -220,10 +207,22 @@ export function initResourceHistory(root = qs('[data-history]')) {
             activate(button);
             const range = button.dataset.historyRange;
             if (customForm) customForm.hidden = range !== 'custom';
-            if (range !== 'custom') load({ range });
+            if (range === 'custom') {
+                if (loading) {
+                    historyId++;
+                    loading = false;
+                    charts.forEach(({ empty, chart }) => {
+                        empty.textContent = 'Tarih aralığını seçin.';
+                        empty.hidden = chart.data.labels.length > 0;
+                    });
+                }
+            } else load({ range });
             return;
         }
-        if (event.target.closest('[data-snapshot-close]') && snapshotPanel) snapshotPanel.hidden = true;
+        if (event.target.closest('[data-snapshot-close]') && snapshotPanel) {
+            snapshotId++;
+            snapshotPanel.hidden = true;
+        }
     });
 
     customForm?.addEventListener('submit', event => {

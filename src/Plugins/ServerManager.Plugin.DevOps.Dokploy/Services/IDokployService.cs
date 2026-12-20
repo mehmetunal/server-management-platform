@@ -12,7 +12,12 @@ public interface IDokployService
 
     Task<ServiceResult<DokployHealthResultDto>> RunHealthCheckAsync(Guid serverId, CancellationToken cancellationToken = default);
 
-    Task<ServiceResult<IReadOnlyList<DokployProjectDto>>> GetProjectsAsync(Guid serverId, CancellationToken cancellationToken = default);
+    Task<ServiceResult<DokployMonitoringDto>> GetMonitoringAsync(Guid serverId, string appName, CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<DokployProjectsDto>> GetProjectsAsync(Guid serverId, bool includeMemory, CancellationToken cancellationToken = default);
+
+    /// <summary>Uzak sunucuya bağlanmadan kayıtlı adresi ve anahtar durumunu okur.</summary>
+    Task<DokployInstanceDto?> GetSavedInstanceAsync(Guid serverId, CancellationToken cancellationToken = default);
 
     Task<ServiceResult> SaveSettingsAsync(Guid serverId, DokploySettingsDto dto, CancellationToken cancellationToken = default);
 

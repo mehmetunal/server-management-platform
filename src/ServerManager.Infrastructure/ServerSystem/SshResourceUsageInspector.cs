@@ -43,14 +43,10 @@ public sealed class SshResourceUsageInspector : IResourceUsageInspector
             string? dockerMessage = null;
             if (includeDocker)
             {
-                var stats = await executor.ExecuteAsync(new RemoteCommand(DockerCommands.Stats(null), DockerTimeout, Elevate: true), ct);
-                if (stats.IsSuccess)
+                var usage = await ReadContainerUsageAsync(executor, ct);
+                if (usage.IsSuccess)
                 {
-                    var ps = await executor.ExecuteAsync(new RemoteCommand(DockerCommands.ListContainers, DockerTimeout, Elevate: true), ct);
-                    var labels = ps.IsSuccess
-                        ? DockerHousekeepingParser.ParseContainerLabels(ps.Stdout)
-                        : new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
-                    containers = DockerHousekeepingParser.JoinStats(DockerOutputParser.ParseStats(stats.Stdout), labels);
+                    containers = usage.Data;
 
                     // Bellek ayarları okunamazsa sayfa yine açılır; yalnızca "Bellek ayarları" bölümü boş kalır.
                     var inspect = await executor.ExecuteAsync(new RemoteCommand(ResourceCommands.MemoryProfiles, DockerTimeout, Elevate: true), ct);
@@ -59,9 +55,7 @@ public sealed class SshResourceUsageInspector : IResourceUsageInspector
                 }
                 else
                 {
-                    dockerMessage = stats.ExitCode == 127 || (stats.Stderr + stats.Stdout).Contains("not found", StringComparison.OrdinalIgnoreCase)
-                        ? "Bu sunucuda Docker kurulu değil."
-                        : DockerErrorTranslator.Translate(stats);
+                    dockerMessage = usage.Message;
                 }
             }
 
@@ -83,6 +77,27 @@ public sealed class SshResourceUsageInspector : IResourceUsageInspector
                 return ServiceResult<ResourceFacts>.Failure("Kaynak bilgisi çıktısı okunamadı.");
             }
         }, cancellationToken);
+
+    public Task<ServiceResult<IReadOnlyList<ContainerUsageFact>>> GetContainerUsageAsync(RemoteExecutionContext context, CancellationToken cancellationToken = default) =>
+        _runner.RunAsync(context, ReadContainerUsageAsync, cancellationToken);
+
+    private static async Task<ServiceResult<IReadOnlyList<ContainerUsageFact>>> ReadContainerUsageAsync(
+        IRemoteCommandExecutor executor, CancellationToken ct)
+    {
+        var stats = await executor.ExecuteAsync(new RemoteCommand(DockerCommands.Stats(null), DockerTimeout, Elevate: true), ct);
+        if (!stats.IsSuccess)
+        {
+            var message = stats.ExitCode == 127 || (stats.Stderr + stats.Stdout).Contains("not found", StringComparison.OrdinalIgnoreCase)
+                ? "Bu sunucuda Docker kurulu değil."
+                : DockerErrorTranslator.Translate(stats);
+            return ServiceResult<IReadOnlyList<ContainerUsageFact>>.Failure(message);
+        }
+
+        var ps = await executor.ExecuteAsync(new RemoteCommand(DockerCommands.ListContainers, DockerTimeout, Elevate: true), ct);
+        var labels = DockerHousekeepingParser.ParseContainerLabels(ps.IsSuccess ? ps.Stdout : null);
+        return ServiceResult<IReadOnlyList<ContainerUsageFact>>.Success(
+            DockerHousekeepingParser.JoinStats(DockerOutputParser.ParseStats(stats.Stdout), labels));
+    }
 
     public Task<ServiceResult<DiskUsageReport>> ScanDiskAsync(RemoteExecutionContext context, string path, CancellationToken cancellationToken = default)
     {

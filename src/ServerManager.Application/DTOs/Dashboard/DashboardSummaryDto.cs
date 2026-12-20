@@ -26,7 +26,5 @@ public sealed class DashboardSummaryDto
 
     public IReadOnlyList<ServerListItemDto> RecentServers { get; init; } = [];
 
-    public IReadOnlyDictionary<Guid, ServerResourceSummaryDto> RecentServerResources { get; init; } = new Dictionary<Guid, ServerResourceSummaryDto>();
-
     public IReadOnlyList<AuditLogDto> RecentEvents { get; init; } = [];
 }

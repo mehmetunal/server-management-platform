@@ -20,10 +20,10 @@
     var canDatabases = canServers && User.HasPermission(Permissions.DatabaseUsers);
 }
 <aside class="app-sidebar" data-sidebar>
-    <div class="sidebar-brand flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 px-5 dark:border-slate-800">
-        <img src="~/images/mag-mark.png?v=3" alt="Mag Server Manager" class="brand-mark h-8 w-8 shrink-0 rounded-lg" width="32" height="32" />
+    <div class="sidebar-brand flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 px-5 dark:border-slate-800">
+        <img src="~/images/mag-mark.svg" asp-append-version="true" alt="" class="h-8 w-8 shrink-0" width="32" height="32" />
         <div class="sidebar-brand-copy min-w-0 flex-1">
-            <p class="truncate text-sm font-semibold text-slate-900 dark:text-white">@ProductInfo.Name</p>
+            <p class="truncate text-base font-semibold tracking-tight sidebar-product">@ProductInfo.Name</p>
             <p class="text-[11px] text-slate-500 dark:text-slate-500">Operasyon paneli</p>
         </div>
         <button type="button" class="sidebar-close" data-sidebar-toggle aria-label="Menüyü kapat" title="Menüyü kapat">
@@ -31,154 +31,228 @@
         </button>
     </div>
 
+    <label class="sidebar-search">
+        @Icons.Render("search", "h-4 w-4")
+        <input type="search" placeholder="Menüde ara" aria-label="Menüde ara" data-nav-search />
+    </label>
     <nav class="app-sidebar-nav flex-1 space-y-0.5 overflow-y-auto px-3 py-3" data-sidebar-nav>
         @if (canDashboard)
         {
             <a asp-controller="Dashboard" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Dashboard")" title="Tüm sunucuların özet durumu">@Icons.Render("home") Dashboard</a>
         }
 
-        <p class="nav-group">Altyapı</p>
-        @if (canServers)
-        {
-            <a asp-controller="Servers" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Servers")" title="Sunucuları listele, ekle ve yönet">@Icons.Render("server") Sunucular</a>
-        }
-        @if (canServers)
-        {
-            <a asp-controller="ServerGroups" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "ServerGroups")" title="Sunucuları gruplara ayır ve gruba göre yönet">@Icons.Render("squares") Gruplar</a>
-        }
-        @if (canCloud)
-        {
-            <a asp-controller="CloudAccounts" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "CloudAccounts")" title="Hetzner ve DigitalOcean hesapları, bulut sunucuları ve sunucu oluşturma">@Icons.Render("cloud") Sağlayıcılar</a>
-        }
-        @if (canServers)
-        {
-            <a asp-controller="Costs" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Costs")" title="Sunucuların aylık maliyeti; grup ve sağlayıcı kırılımı">@Icons.Render("chart") Maliyet</a>
-        }
+        <div class="nav-section">
+            <button type="button" class="nav-group" aria-expanded="true" aria-controls="nav-infrastructure">
+                @Icons.Render("server") Altyapı @Icons.Render("chevron-down", "nav-chevron")
+            </button>
+            <div class="nav-panel" id="nav-infrastructure">
+                <div class="nav-items">
+                    @if (canServers)
+                    {
+                        <a asp-controller="Servers" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Servers")" title="Sunucuları listele, ekle ve yönet">@Icons.Render("server") Sunucular</a>
+                    }
+                    @if (canServers)
+                    {
+                        <a asp-controller="ServerGroups" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "ServerGroups")" title="Sunucuları gruplara ayır ve gruba göre yönet">@Icons.Render("squares") Gruplar</a>
+                    }
+                    @if (canCloud)
+                    {
+                        <a asp-controller="CloudAccounts" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "CloudAccounts")" title="Hetzner ve DigitalOcean hesapları, bulut sunucuları ve sunucu oluşturma">@Icons.Render("cloud") Sağlayıcılar</a>
+                    }
+                    @if (canServers)
+                    {
+                        <a asp-controller="Costs" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Costs")" title="Sunucuların aylık maliyeti; grup ve sağlayıcı kırılımı">@Icons.Render("chart") Maliyet</a>
+                    }
 
-        <partial name="_PluginMenuItems" model="MenuGroups.Infrastructure" />
-        <p class="nav-group">Konteynerler</p>
-        @if (canDocker)
-        {
-            <a asp-controller="ServerPicker" asp-action="Docker" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Docker")" title="Sunucu seçip Docker container'larını yönet">@Icons.Render("cube") Docker</a>
-        }
-        @if (canDocker)
-        {
-            <a asp-controller="ServerPicker" asp-action="Images" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Images")" title="Sunucu seçip Docker imajlarını yönet">@Icons.Render("photo") İmajlar</a>
-        }
-        @if (canDocker)
-        {
-            <a asp-controller="ServerPicker" asp-action="Volumes" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Volumes")" title="Sunucu seçip Docker volume'larını yönet">@Icons.Render("database") Volume'lar</a>
-        }
-        @if (canDocker)
-        {
-            <a asp-controller="ServerPicker" asp-action="Networks" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Networks")" title="Sunucu seçip Docker ağlarını yönet">@Icons.Render("globe") Ağlar</a>
-        }
-        @if (canManagedServices)
-        {
-            <a asp-controller="ManagedServices" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "ManagedServices", "ServerManagedServices")" title="Tek tıkla kurulan veritabanları (PostgreSQL, Redis …) ve uygulamalar (MinIO, n8n …)">@Icons.Render("database") Servisler</a>
-        }
+                    <partial name="_PluginMenuItems" model="MenuGroups.Infrastructure" />
+                </div>
+            </div>
+        </div>
 
-        <partial name="_PluginMenuItems" model="MenuGroups.Containers" />
-        <p class="nav-group">Deployment</p>
-        @if (canDeployments)
-        {
-            <a asp-controller="Projects" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Projects")" title="Git deposundan sunuculara dağıtılan projeler">@Icons.Render("folder") Projeler</a>
-            <a asp-controller="Deployments" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Deployments")" title="Tüm projelerin deployment geçmişi ve canlı logları">@Icons.Render("rocket") Deployment'lar</a>
-        }
+        <div class="nav-section">
+            <button type="button" class="nav-group" aria-expanded="true" aria-controls="nav-containers">
+                @Icons.Render("cube") Konteynerler @Icons.Render("chevron-down", "nav-chevron")
+            </button>
+            <div class="nav-panel" id="nav-containers">
+                <div class="nav-items">
+                    @if (canDocker)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Docker" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Docker")" title="Sunucu seçip Docker container'larını yönet">@Icons.Render("cube") Docker</a>
+                    }
+                    @if (canDocker)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Images" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Images")" title="Sunucu seçip Docker imajlarını yönet">@Icons.Render("photo") İmajlar</a>
+                    }
+                    @if (canDocker)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Volumes" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Volumes")" title="Sunucu seçip Docker volume'larını yönet">@Icons.Render("database") Volume'lar</a>
+                    }
+                    @if (canDocker)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Networks" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Networks")" title="Sunucu seçip Docker ağlarını yönet">@Icons.Render("globe") Ağlar</a>
+                    }
+                    @if (canManagedServices)
+                    {
+                        <a asp-controller="ManagedServices" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "ManagedServices", "ServerManagedServices")" title="Tek tıkla kurulan veritabanları (PostgreSQL, Redis …) ve uygulamalar (MinIO, n8n …)">@Icons.Render("database") Servisler</a>
+                    }
 
-        <partial name="_PluginMenuItems" model="MenuGroups.Deployment" />
-        <p class="nav-group">Operasyon</p>
-        @if (canTerminal)
-        {
-            <a asp-controller="ServerPicker" asp-action="Terminal" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Terminal")" title="Sunucu seçip SSH terminali aç">@Icons.Render("terminal") Terminal</a>
-        }
-        @if (canFiles)
-        {
-            <a asp-controller="ServerPicker" asp-action="Files" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Files")" title="Sunucu seçip dosyalara SFTP ile göz at">@Icons.Render("folder") Dosyalar</a>
-        }
-        @if (canSystem)
-        {
-            <a asp-controller="ServerPicker" asp-action="Services" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Services")" title="Sunucu seçip sistem servislerini (systemd / OpenRC) yönet">@Icons.Render("cog") Sistem Servisleri</a>
-        }
-        @if (canSystem)
-        {
-            <a asp-controller="ServerPicker" asp-action="Processes" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Processes")" title="Sunucu seçip çalışan process'leri incele">@Icons.Render("list") Process'ler</a>
-        }
-        @if (canSystem)
-        {
-            <a asp-controller="ServerPicker" asp-action="Logs" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Logs")" title="Sunucu seçip journal ve /var/log kayıtlarını oku">@Icons.Render("document") Loglar</a>
-        }
-        @if (canDatabases)
-        {
-            <a asp-controller="ServerPicker" asp-action="Databases" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Databases")" title="Veritabanı kullanıcısı ekle, parola yenile, girişi kapat">@Icons.Render("database") Veritabanı kullanıcıları</a>
-        }
-        @if (canCleanup)
-        {
-            <a asp-controller="ServerPicker" asp-action="Cleanup" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Cleanup")" title="Sunucu seçip kullanılmayan Docker kaynaklarını, eski logları ve önbellekleri temizle">@Icons.Render("trash") Temizlik</a>
-        }
+                    <partial name="_PluginMenuItems" model="MenuGroups.Containers" />
+                </div>
+            </div>
+        </div>
 
-        @if (canCommands)
-        {
-            <a asp-controller="CommandRuns" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "CommandRuns", "ServerTemplates")" title="Bir komutu birden çok sunucuda aynı anda çalıştır; betik şablonları">@Icons.Render("bolt") Toplu komut</a>
-        }
+        <div class="nav-section">
+            <button type="button" class="nav-group" aria-expanded="true" aria-controls="nav-deployment">
+                @Icons.Render("rocket") Deployment @Icons.Render("chevron-down", "nav-chevron")
+            </button>
+            <div class="nav-panel" id="nav-deployment">
+                <div class="nav-items">
+                    @if (canDeployments)
+                    {
+                        <a asp-controller="Projects" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Projects")" title="Git deposundan sunuculara dağıtılan projeler">@Icons.Render("folder") Projeler</a>
+                        <a asp-controller="Deployments" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Deployments")" title="Tüm projelerin deployment geçmişi ve canlı logları">@Icons.Render("rocket") Deployment'lar</a>
+                    }
 
-        <partial name="_PluginMenuItems" model="MenuGroups.Operations" />
-        <p class="nav-group">İzleme</p>
-        @if (canServers)
-        {
-            <a asp-controller="ServerPicker" asp-action="Metrics" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Metrics")" title="Sunucu seçip kaynak kullanım grafiklerini gör">@Icons.Render("chart") Metrikler</a>
-        }
-        @if (canSystem)
-        {
-            <a asp-controller="ServerPicker" asp-action="Resources" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Resources")" title="Sunucu seçip neyin yavaşlattığını incele: yük, bellek, disk ve en çok kaynak kullananlar">@Icons.Render("bolt") Kaynak Kullanımı</a>
-        }
-        @if (canAlerts)
-        {
-            <a asp-controller="Uptime" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Uptime")" title="Web siteleri ve portların erişilebilirlik kontrolleri">@Icons.Render("signal") Uptime</a>
-            <a asp-controller="Alerts" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Alerts", "AlertRules", "NotificationChannels")" title="Açık alarmlar, alarm kuralları ve bildirim kanalları">@Icons.Render("bell") Alarmlar</a>
-            <a asp-controller="SslCertificates" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "SslCertificates")" title="SSL sertifikalarının bitiş tarihleri">@Icons.Render("lock") SSL</a>
-        }
+                    <partial name="_PluginMenuItems" model="MenuGroups.Deployment" />
+                </div>
+            </div>
+        </div>
 
-        <partial name="_PluginMenuItems" model="MenuGroups.Monitoring" />
-        <p class="nav-group">Yönetim</p>
-        @if (canBackups)
-        {
-            <a asp-controller="BackupJobs" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "BackupJobs", "BackupRuns", "BackupStorages")" title="Dosya, Docker volume ve veritabanı yedekleri; geri yükleme">@Icons.Render("archive") Yedekleme</a>
-        }
-        @if (canSecurity)
-        {
-            <a asp-controller="Security" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Security")" title="Sunucuların SSH, port, güvenlik duvarı ve güncelleme denetimi">@Icons.Render("shield") Güvenlik</a>
-        }
-        @if (canUsers)
-        {
-            <a asp-controller="Users" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Users")" title="Panel kullanıcılarını ve rollerini yönet">@Icons.Render("users") Kullanıcılar</a>
-        }
-        @if (User.HasPermission(Permissions.RolesManage))
-        {
-            <a asp-controller="Roles" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Roles")" title="Rolleri ve izinlerini yönet">@Icons.Render("shield") Roller</a>
-        }
-        @if (canAudit)
-        {
-            <a asp-controller="AuditLogs" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "AuditLogs")" title="Panelde yapılan tüm işlemlerin kaydı">@Icons.Render("clipboard") Audit Log</a>
-        }
-        @if (canPlugins)
-        {
-            <a asp-controller="Plugins" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Plugins")" title="Dokploy gibi DevOps eklentilerini kur, etkinleştir veya devre dışı bırak">@Icons.Render("puzzle") Eklentiler</a>
-        }
-        <partial name="_PluginMenuItems" model="MenuGroups.Management" />
-        @if (canSettings)
-        {
-            <a asp-controller="Settings" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Settings")" title="Uygulama sürümü, veritabanı durumu ve çalışan yapılandırma">@Icons.Render("settings") Ayarlar</a>
-        }
+        <div class="nav-section">
+            <button type="button" class="nav-group" aria-expanded="true" aria-controls="nav-operations">
+                @Icons.Render("terminal") Operasyon @Icons.Render("chevron-down", "nav-chevron")
+            </button>
+            <div class="nav-panel" id="nav-operations">
+                <div class="nav-items">
+                    @if (canTerminal)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Terminal" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Terminal")" title="Sunucu seçip SSH terminali aç">@Icons.Render("terminal") Terminal</a>
+                    }
+                    @if (canFiles)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Files" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Files")" title="Sunucu seçip dosyalara SFTP ile göz at">@Icons.Render("folder") Dosyalar</a>
+                    }
+                    @if (canSystem)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Services" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Services")" title="Sunucu seçip sistem servislerini (systemd / OpenRC) yönet">@Icons.Render("cog") Sistem Servisleri</a>
+                    }
+                    @if (canSystem)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Processes" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Processes")" title="Sunucu seçip çalışan process'leri incele">@Icons.Render("list") Process'ler</a>
+                    }
+                    @if (canSystem)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Logs" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Logs")" title="Sunucu seçip journal ve /var/log kayıtlarını oku">@Icons.Render("document") Loglar</a>
+                    }
+                    @if (canDatabases)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Databases" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Databases")" title="Veritabanı kullanıcısı ekle, parola yenile, girişi kapat">@Icons.Render("database") Veritabanı kullanıcıları</a>
+                    }
+                    @if (canCleanup)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Cleanup" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Cleanup")" title="Sunucu seçip kullanılmayan Docker kaynaklarını, eski logları ve önbellekleri temizle">@Icons.Render("trash") Temizlik</a>
+                    }
 
-        <p class="nav-group">Yardım</p>
-        <a asp-controller="Guide" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Guide")" title="Paneldeki işlerin adım adım anlatımı">@Icons.Render("book") Kullanım Kılavuzu</a>
+                    @if (canCommands)
+                    {
+                        <a asp-controller="CommandRuns" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "CommandRuns", "ServerTemplates")" title="Bir komutu birden çok sunucuda aynı anda çalıştır; betik şablonları">@Icons.Render("bolt") Toplu komut</a>
+                    }
+
+                    <partial name="_PluginMenuItems" model="MenuGroups.Operations" />
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <button type="button" class="nav-group" aria-expanded="true" aria-controls="nav-monitoring">
+                @Icons.Render("signal") İzleme @Icons.Render("chevron-down", "nav-chevron")
+            </button>
+            <div class="nav-panel" id="nav-monitoring">
+                <div class="nav-items">
+                    @if (canServers)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Metrics" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Metrics")" title="Sunucu seçip kaynak kullanım grafiklerini gör">@Icons.Render("chart") Metrikler</a>
+                    }
+                    @if (canSystem)
+                    {
+                        <a asp-controller="ServerPicker" asp-action="Resources" class="nav-link @NavigationHelper.ActiveActionClass(ViewContext, "ServerPicker", "Resources")" title="Sunucu seçip neyin yavaşlattığını incele: yük, bellek, disk ve en çok kaynak kullananlar">@Icons.Render("bolt") Kaynak Kullanımı</a>
+                    }
+                    @if (canAlerts)
+                    {
+                        <a asp-controller="Uptime" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Uptime")" title="Web siteleri ve portların erişilebilirlik kontrolleri">@Icons.Render("signal") Uptime</a>
+                        <a asp-controller="Alerts" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Alerts", "AlertRules", "NotificationChannels")" title="Açık alarmlar, alarm kuralları ve bildirim kanalları">@Icons.Render("bell") Alarmlar</a>
+                        <a asp-controller="SslCertificates" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "SslCertificates")" title="SSL sertifikalarının bitiş tarihleri">@Icons.Render("lock") SSL</a>
+                    }
+
+                    <partial name="_PluginMenuItems" model="MenuGroups.Monitoring" />
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <button type="button" class="nav-group" aria-expanded="true" aria-controls="nav-management">
+                @Icons.Render("settings") Yönetim @Icons.Render("chevron-down", "nav-chevron")
+            </button>
+            <div class="nav-panel" id="nav-management">
+                <div class="nav-items">
+                    @if (canBackups)
+                    {
+                        <a asp-controller="BackupJobs" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "BackupJobs", "BackupRuns", "BackupStorages")" title="Dosya, Docker volume ve veritabanı yedekleri; geri yükleme">@Icons.Render("archive") Yedekleme</a>
+                    }
+                    @if (canSecurity)
+                    {
+                        <a asp-controller="Security" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Security")" title="Sunucuların SSH, port, güvenlik duvarı ve güncelleme denetimi">@Icons.Render("shield") Güvenlik</a>
+                    }
+                    @if (canUsers)
+                    {
+                        <a asp-controller="Users" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Users")" title="Panel kullanıcılarını ve rollerini yönet">@Icons.Render("users") Kullanıcılar</a>
+                    }
+                    @if (User.HasPermission(Permissions.RolesManage))
+                    {
+                        <a asp-controller="Roles" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Roles")" title="Rolleri ve izinlerini yönet">@Icons.Render("shield") Roller</a>
+                    }
+                    @if (canAudit)
+                    {
+                        <a asp-controller="AuditLogs" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "AuditLogs")" title="Panelde yapılan tüm işlemlerin kaydı">@Icons.Render("clipboard") Audit Log</a>
+                    }
+                    @if (canPlugins)
+                    {
+                        <a asp-controller="Plugins" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Plugins")" title="Dokploy gibi DevOps eklentilerini kur, etkinleştir veya devre dışı bırak">@Icons.Render("puzzle") Eklentiler</a>
+                    }
+                    <partial name="_PluginMenuItems" model="MenuGroups.Management" />
+                    @if (canSettings)
+                    {
+                        <a asp-controller="Settings" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Settings")" title="Uygulama sürümü, veritabanı durumu ve çalışan yapılandırma">@Icons.Render("settings") Ayarlar</a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <button type="button" class="nav-group" aria-expanded="true" aria-controls="nav-help">
+                @Icons.Render("question") Yardım @Icons.Render("chevron-down", "nav-chevron")
+            </button>
+            <div class="nav-panel" id="nav-help">
+                <div class="nav-items">
+                    <a asp-controller="Guide" asp-action="Index" class="nav-link @NavigationHelper.ActiveClass(ViewContext, "Guide")" title="Paneldeki işlerin adım adım anlatımı">@Icons.Render("book") Kullanım Kılavuzu</a>
+                </div>
+            </div>
+        </div>
+
+        <p class="px-3 py-4 text-sm" data-nav-empty role="status" hidden>Eşleşen sayfa yok.</p>
     </nav>
     @* Menü kaydırma konumu çizimden önce geri gelir (zıplama yok); aktif öğe her zaman görünür. Kayıt: sidebar.js *@
     <script nonce="@Context.GetCspNonce()">
         (function () {
             var nav = document.querySelector('[data-sidebar-nav]');
             if (!nav) return;
+            nav.querySelectorAll('.nav-group').forEach(function (button) {
+                var id = button.getAttribute('aria-controls');
+                var panel = document.getElementById(id);
+                var preference = localStorage.getItem('sm-' + id);
+                var expanded = preference === 'open' || (!preference && id === 'nav-infrastructure') || !!panel.querySelector('.is-active');
+                button.setAttribute('aria-expanded', String(expanded));
+            });
             var saved = parseInt(sessionStorage.getItem('sm-sidebar-scroll') || '0', 10);
             if (saved > 0) nav.scrollTop = saved;
             var active = nav.querySelector('.nav-link.is-active');

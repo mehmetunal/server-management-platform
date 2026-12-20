@@ -60,9 +60,34 @@ public sealed class DokployApiClient : IDokployApiClient
             return failure;
 
         var projects = DokployProjectParser.Parse(response.Body);
-        return projects is null
-            ? ServiceResult<IReadOnlyList<DokployProjectDto>>.Failure("Dokploy proje listesi okunamadı.")
-            : ServiceResult<IReadOnlyList<DokployProjectDto>>.Success(projects);
+        if (projects is null)
+            return ServiceResult<IReadOnlyList<DokployProjectDto>>.Failure("Dokploy proje listesi okunamadı.");
+
+        var incomplete = projects.Where(p => p.Id.Length > 0 && p.Workloads.Any(w => w.AppName is null && w.Id is not null));
+        var options = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(incomplete, options, async (project, ct) =>
+        {
+            var path = "/api/project.one?projectId=" + Uri.EscapeDataString(project.Id);
+            var details = await SendAsync(baseUrl, path, apiKey, ct);
+            if (details.StatusCode == HttpStatusCode.OK)
+                DokployProjectParser.ApplyDetails(project, details.Body);
+        });
+
+        return ServiceResult<IReadOnlyList<DokployProjectDto>>.Success(projects);
+    }
+
+    public async Task<ServiceResult<DokployMonitoringDto>> GetMonitoringAsync(string baseUrl, string apiKey, string appName, CancellationToken cancellationToken = default)
+    {
+        var path = "/api/application.readAppMonitoring?appName=" + Uri.EscapeDataString(appName);
+        var response = await SendAsync(baseUrl, path, apiKey, cancellationToken);
+        var failure = ToFailure<DokployMonitoringDto>(response);
+        if (failure is not null)
+            return failure;
+
+        var data = DokployMonitoringParser.Parse(response.Body);
+        return data is null
+            ? ServiceResult<DokployMonitoringDto>.Failure("Dokploy izleme verisi okunamadı.")
+            : ServiceResult<DokployMonitoringDto>.Success(data);
     }
 
     private static ServiceResult<T>? ToFailure<T>(DokployHttpResponse response)

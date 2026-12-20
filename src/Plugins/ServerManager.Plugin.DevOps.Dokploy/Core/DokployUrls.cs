@@ -27,7 +27,7 @@ public static class DokployUrls
             return false;
 
         normalized = uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
-        return true;
+        return normalized.Length <= MaxLength && uri.Port > 0;
     }
 
     public static int? GetPort(string? baseUrl) =>

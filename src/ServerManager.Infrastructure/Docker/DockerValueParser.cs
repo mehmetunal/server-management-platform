@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace ServerManager.Infrastructure.Docker;
 
-internal static partial class DockerValueParser
+public static partial class DockerValueParser
 {
     private static readonly Dictionary<string, double> SizeUnits = new(StringComparer.OrdinalIgnoreCase)
     {

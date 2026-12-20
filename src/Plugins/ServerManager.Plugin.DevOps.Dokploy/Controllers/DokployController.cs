@@ -41,7 +41,16 @@ public class DokployController : Controller
     public async Task<IActionResult> Index(Guid id, CancellationToken cancellationToken)
     {
         var page = await _pageBuilder.BuildAsync(id, DokployPlugin.ServerTabKey, MetricRange.OneHour, cancellationToken);
-        return page is null ? NotFound() : View(new DokployPageViewModel { Page = page });
+        if (page is null)
+            return NotFound();
+
+        return View(new DokployPageViewModel
+        {
+            Page = page,
+            SavedInstance = User.HasPermission(DokployPermissions.Manage)
+                ? await _dokployService.GetSavedInstanceAsync(id, cancellationToken)
+                : null
+        });
     }
 
     [HttpGet]
@@ -63,10 +72,23 @@ public class DokployController : Controller
     }
 
     [HttpGet]
+    [EnableRateLimiting(DokployPlugin.RateLimitPolicy)]
     public async Task<IActionResult> ProjectsPanel(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _dokployService.GetProjectsAsync(id, cancellationToken);
+        var result = await _dokployService.GetProjectsAsync(id, User.HasPermission(Permissions.DockerView), cancellationToken);
         return PanelResult(id, result, "_ProjectsPanel");
+    }
+
+    [HttpGet]
+    [HasPermission(Permissions.DockerView)]
+    [EnableRateLimiting(DokployPlugin.RateLimitPolicy)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Monitoring(Guid id, string appName, CancellationToken cancellationToken)
+    {
+        var result = await _dokployService.GetMonitoringAsync(id, appName, cancellationToken);
+        return result.IsSuccess
+            ? Ok(ApiResponse<DokployMonitoringDto>.Success(result.Data))
+            : this.ApiFailure(result, "İzleme verileri alınamadı.");
     }
 
     [HttpGet]

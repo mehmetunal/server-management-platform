@@ -604,7 +604,17 @@ Kayıt saklamada log metni kırpılır, kayıt kalır; proje, iş veya servis ba
 
 ### Dokploy
 
-Kurulum sihirbazı işletim sistemi, mimari, bellek (en az 2 GB), disk, Docker, Swarm ve 80/443/3000 portlarına bakar, sonra resmi kurulum betiğini çalıştırır. Betik Docker yoksa kurar ve Traefik'i 80/443'e, paneli 3000'e yayınlar. Sürüm: son kararlı, canary veya belirli sürüm. Onay için sunucu adını yazarsınız; sayfadan çıksanız da kurulum sürer. **Bağlantı ayarları**nda panel adresi ve Dokploy API anahtarı kaydedilir; anahtar ekranda tekrar görünmez.
+Kurulum sihirbazı işletim sistemi, mimari, bellek (en az 2 GB), disk, Docker, Swarm ve 80/443/3000 portlarına bakar, sonra resmi kurulum betiğini çalıştırır. Betik Docker yoksa kurar ve Traefik'i 80/443'e, paneli 3000'e yayınlar. Sürüm: son kararlı, canary veya belirli sürüm. Onay için sunucu adını yazarsınız; sayfadan çıksanız da kurulum sürer.
+
+**Bilgileri düzenle** düğmesiyle panel adresini, portu ve API anahtarını değiştirebilirsiniz. Özel portu adresin sonuna ekleyin (`http://203.0.113.10:3000`). Bu işlem yalnızca Mag’in bağlantı ayarlarını değiştirir. Sunucudaki Dokploy kurulumunu değiştirmez. Durum okunamasa da formu açabilirsiniz. Düğme için Dokploy yönetim izni gerekir.
+
+Kayıtlı anahtar ekranda görünmez. Aynı adreste anahtarı boş bırakırsanız önceki anahtar korunur. Adresi değiştirirken kayıtlı anahtar varsa yeni hedef için anahtarı tekrar girin veya önce **Anahtarı kaldır** işlemini onaylayın.
+
+**Projeler** bölümünde proje başlığını seçerek servis listesini açıp kapatabilirsiniz. Uygulamalar, Compose servisleri ve veritabanları anlık bellek kullanımına göre sıralanır. Çubuk, kullanılan belleğin Docker tarafından bildirilen limite oranını gösterir. Bir servisin birden fazla container’ı varsa kullanım değerleri toplanır ve ortak bir limit varsayılmaz. **Yenile** ile yeni bir ölçüm alabilirsiniz.
+
+Servis satırındaki **İzle** düğmesi Dokploy’un CPU, bellek, disk okuma/yazma ve ağ trafiği grafiklerini açar. Pencere açık ve sekme görünürken veriler 15 saniyede bir yenilenir. Ölçüm kaynağı ve son ölçüm zamanı üstte görünür. Dokploy bir dakikadan uzun süredir bellek verisi göndermediyse panel Docker üzerinden anlık ölçüm almayı dener. Bu durumda grafikler son bir saatin kayıtlı container ölçümlerini ve pencere açıkken alınan örnekleri kullanır. Özel bir limit atanmadıysa Docker sunucunun toplam belleğini limit olarak bildirebilir.
+
+Bellek verileri için Docker görüntüleme izni ve sunucuya SSH erişimi gerekir. Aynı servisin bu sunucuda çalışan container’larının kullanımı toplanır. Durdurulmuş, başka sunucuda çalışan veya eşleştirilemeyen servislerde **—** görünür. Proje toplamına yalnızca ölçülebilen servisler girer.
 
 ### Dokku
 

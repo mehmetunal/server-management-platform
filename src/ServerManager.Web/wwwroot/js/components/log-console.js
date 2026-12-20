@@ -1,7 +1,7 @@
 const THEME = {
-    background: '#0b1020',
+    background: '#0c0c0c',
     foreground: '#e2e8f0',
-    cursor: '#0b1020',
+    cursor: '#0c0c0c',
     selectionBackground: '#ffffff40'
 };
 

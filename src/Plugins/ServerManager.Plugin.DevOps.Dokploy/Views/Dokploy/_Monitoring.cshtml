@@ -1,0 +1,33 @@
+<dialog class="dokploy-monitor" data-monitor aria-labelledby="dokploy-monitor-name">
+    <header>
+        <div class="min-w-0">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Servis izleme</p>
+            <h2 id="dokploy-monitor-name" class="text-lg" data-monitor-name></h2>
+        </div>
+        <button type="button" class="btn-ghost" data-monitor-close aria-label="İzlemeyi kapat" autofocus>@Icons.Render("x")</button>
+    </header>
+    <div class="dokploy-monitor-info">
+        <span data-monitor-status role="status"></span>
+        <button type="button" class="btn-secondary btn-sm" data-monitor-refresh>
+            <span class="spinner" data-spinner hidden></span>
+            @Icons.Render("refresh", "h-4 w-4") Yenile
+        </button>
+    </div>
+    <div class="dokploy-monitor-grid" data-monitor-grid hidden>
+        @foreach (var (key, title) in new[] { ("cpu", "CPU kullanımı"), ("memory", "Bellek kullanımı"), ("block", "Disk G/Ç"), ("network", "Ağ G/Ç") })
+        {
+            <section data-monitor-metric="@key">
+                <h3>@title</h3>
+                <p data-reading></p>
+                @if (key is "cpu" or "memory")
+                {
+                    <progress aria-label="@title" hidden></progress>
+                }
+                <div class="dokploy-plot">
+                    <canvas role="img" aria-label="@title grafiği"></canvas>
+                </div>
+            </section>
+        }
+    </div>
+    <p class="dokploy-monitor-note" data-monitor-note hidden>Docker, özel bir bellek sınırı tanımlanmamışsa limit olarak sunucunun toplam belleğini gösterebilir.</p>
+</dialog>

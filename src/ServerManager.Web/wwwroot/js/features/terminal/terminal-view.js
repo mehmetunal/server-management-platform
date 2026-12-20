@@ -1,5 +1,5 @@
 const THEME = {
-    background: '#0b1020',
+    background: '#0c0c0c',
     foreground: '#e2e8f0',
     cursor: '#a5b4fc',
     selectionBackground: '#ffffff40'

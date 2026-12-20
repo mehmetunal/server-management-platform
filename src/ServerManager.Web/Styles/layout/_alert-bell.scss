@@ -11,8 +11,14 @@
     }
   }
 
-  .alert-bell-menu {
+  .dropdown-menu.alert-bell-menu {
     @apply w-80 py-0;
+    @media (max-width: 540px) {
+      position: fixed;
+      top: 60px;
+      right: 12px;
+      width: min(320px, 100vw - 24px);
+    }
   }
 
   .alert-bell-header {

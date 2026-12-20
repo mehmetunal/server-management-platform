@@ -4,5 +4,5 @@ namespace ServerManager.Application.Interfaces.Services;
 
 public interface IDashboardService
 {
-    Task<DashboardSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default);
+    Task<DashboardSummaryDto> GetSummaryAsync(bool includeServers, bool includeEvents, CancellationToken cancellationToken = default);
 }

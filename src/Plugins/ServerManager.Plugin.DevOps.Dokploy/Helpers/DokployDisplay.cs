@@ -14,6 +14,19 @@ public static class DokployDisplay
         ("ports", "Portlar", ["ports"])
     ];
 
+    public static string WorkloadType(string kind) => kind switch
+    {
+        "applications" => "Uygulama",
+        "compose" => "Compose",
+        "postgres" => "PostgreSQL",
+        "mysql" => "MySQL",
+        "mariadb" => "MariaDB",
+        "mongo" => "MongoDB",
+        "redis" => "Redis",
+        "libsql" => "libSQL",
+        _ => kind
+    };
+
     public static string StatusText(DokployStatus status) => status switch
     {
         DokployStatus.Running => "Çalışıyor",

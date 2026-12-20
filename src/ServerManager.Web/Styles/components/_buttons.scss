@@ -1,6 +1,15 @@
 @layer components {
   .btn-primary {
-    @apply btn bg-brand-600 text-brand-fg shadow-sm hover:bg-brand-500 focus:ring-brand-300 dark:focus:ring-brand-800;
+    @apply btn bg-brand-600 text-brand-fg hover:bg-brand-500 focus:ring-brand-300 dark:focus:ring-brand-800;
+    box-shadow: 0 3px 8px #1759e425, inset 0 1px #ffffff23;
+    background-image: linear-gradient(115deg, #248aff42, transparent);
+    transition: background-color .18s, transform .18s;
+
+    .dark & {
+      box-shadow: 0 2px 6px #0003;
+      background-image: none;
+    }
+    &:active { transform: scale(.98); }
   }
 
   .btn-secondary {

@@ -21,13 +21,12 @@ public class DashboardService : IDashboardService
         _monitoringService = monitoringService;
     }
 
-    public async Task<DashboardSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default)
+    public async Task<DashboardSummaryDto> GetSummaryAsync(bool includeServers, bool includeEvents, CancellationToken cancellationToken = default)
     {
         var counts = await _serverRepository.GetStatusCountsAsync(cancellationToken);
-        var recentServers = await _serverRepository.GetRecentAsync(RecentItemCount, cancellationToken);
-        var recentEvents = await _auditLogService.GetRecentAsync(RecentItemCount, cancellationToken);
+        var recentServers = includeServers ? await _serverRepository.GetRecentAsync(RecentItemCount, cancellationToken) : [];
+        var recentEvents = includeEvents ? await _auditLogService.GetRecentAsync(RecentItemCount, cancellationToken) : [];
         var resources = await _monitoringService.GetFleetSummaryAsync(cancellationToken);
-        var recentResources = await _monitoringService.GetLatestSummariesAsync(recentServers.Select(s => s.Id).ToList(), cancellationToken);
 
         int Count(ServerStatus status) => counts.TryGetValue(status, out var value) ? value : 0;
 
@@ -43,7 +42,6 @@ public class DashboardService : IDashboardService
             OnlineServers = Count(ServerStatus.Healthy) + Count(ServerStatus.Warning) + Count(ServerStatus.Critical),
             Resources = resources,
             RecentServers = recentServers.Select(s => s.ToListItemDto()).ToList(),
-            RecentServerResources = recentResources,
             RecentEvents = recentEvents
         };
     }

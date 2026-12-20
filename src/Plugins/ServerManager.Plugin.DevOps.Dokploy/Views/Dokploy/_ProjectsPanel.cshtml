@@ -1,39 +1,103 @@
-@model DokployPanelModel<IReadOnlyList<DokployProjectDto>>
+@using ServerManager.Application.Common
+@model DokployPanelModel<DokployProjectsDto>
+@{
+    var projects = Model.Data.Projects;
+    var canMonitor = User.HasPermission(Permissions.DockerView);
+}
 
-<div class="table-scroll">
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th>Proje</th>
-                <th class="text-right">Ortam</th>
-                <th class="text-right">Uygulama</th>
-                <th class="text-right">Compose</th>
-                <th class="text-right">Veritabanı</th>
-                <th>Oluşturulma</th>
-            </tr>
-        </thead>
-        <tbody>
-            @if (Model.Data.Count == 0)
-            {
-                <tr><td colspan="6" class="text-center text-slate-500">Dokploy'da henüz proje yok.</td></tr>
-            }
-            @foreach (var project in Model.Data)
-            {
-                <tr>
-                    <td>
-                        <span class="font-medium text-slate-900 dark:text-slate-100">@project.Name</span>
-                        @if (!string.IsNullOrEmpty(project.Description))
+@if (projects.Count == 0)
+{
+    <p class="empty-state">Dokploy'da henüz proje yok.</p>
+}
+@if (Model.Data.MemoryNotice is { } notice)
+{
+    <p class="panel-note">@notice</p>
+}
+
+@foreach (var project in projects)
+{
+    var total = project.MemoryBytes;
+    var measured = project.MeasuredCount;
+    var summary = new List<string>();
+    if (project.EnvironmentCount > 0) summary.Add($"{project.EnvironmentCount} ortam");
+    if (project.ApplicationCount > 0) summary.Add($"{project.ApplicationCount} uygulama");
+    if (project.ComposeCount > 0) summary.Add($"{project.ComposeCount} Compose");
+    if (project.DatabaseCount > 0) summary.Add($"{project.DatabaseCount} veritabanı");
+    if (project.CreatedAt.HasValue) summary.Add(DateDisplay.Format(project.CreatedAt, "dd.MM.yyyy"));
+
+    <details class="dokploy-project" data-project-id="@project.Id" open>
+        <summary>
+            @Icons.Render("chevron-down", "dokploy-chevron")
+            <span class="min-w-0">
+                <strong>@project.Name</strong>
+                @if (!string.IsNullOrEmpty(project.Description))
+                {
+                    <span class="block truncate" title="@project.Description">@project.Description</span>
+                }
+                <span>@string.Join(" · ", summary)</span>
+            </span>
+            <span class="dokploy-total">
+                <strong>@(total.HasValue ? ByteSize.Format(total.Value) : "—")</strong>
+                @(measured > 0 && measured < project.Workloads.Count ? $"{measured}/{project.Workloads.Count} servis ölçüldü" : "Anlık bellek")
+            </span>
+        </summary>
+        @if (project.Workloads.Count == 0)
+        {
+            <p class="panel-note">Bu projede henüz servis yok.</p>
+        }
+        else
+        {
+            <ul class="dokploy-workloads" aria-label="@project.Name servisleri">
+                @foreach (var item in project.Workloads.OrderByDescending(w => w.MemoryBytes).ThenBy(w => w.Name))
+                {
+                    <li>
+                        <span class="dokploy-kind" aria-hidden="true">
+                            @Icons.Render(item.Kind is "applications" or "compose" ? "cube" : "database", "h-4 w-4")
+                        </span>
+                        <div class="dokploy-service">
+                            <strong>@item.Name</strong>
+                            <span>
+                                @DokployDisplay.WorkloadType(item.Kind)
+                                @if (item.Environment is not null)
+                                {
+                                    <text> · @item.Environment</text>
+                                }
+                                @if (item.ContainerCount > 1)
+                                {
+                                    <text> · @item.ContainerCount container</text>
+                                }
+                            </span>
+                        </div>
+                        <div class="dokploy-usage">
+                            @if (item.MemoryBytes is long bytes)
+                            {
+                                <strong>@ByteSize.Format(bytes)</strong>
+                                @if (item.MemoryLimitBytes is long limit)
+                                {
+                                    <span> / @ByteSize.Format(limit)</span>
+                                    <progress value="@bytes" max="@limit" aria-label="Bellek kullanımı" title="Kullanılan bellek / Docker limiti"></progress>
+                                }
+                            }
+                            else
+                            {
+                                <span aria-label="Ölçüm yok">—</span>
+                            }
+                        </div>
+                        @if (item.IsIdle && !item.MemoryBytes.HasValue)
                         {
-                            <span class="block max-w-md truncate text-xs text-slate-500" title="@project.Description">@project.Description</span>
+                            <span class="badge-neutral">Boşta</span>
                         }
-                    </td>
-                    <td class="text-right tabular-nums">@(project.EnvironmentCount == 0 ? "—" : project.EnvironmentCount.ToString())</td>
-                    <td class="text-right tabular-nums">@project.ApplicationCount</td>
-                    <td class="text-right tabular-nums">@project.ComposeCount</td>
-                    <td class="text-right tabular-nums">@project.DatabaseCount</td>
-                    <td class="whitespace-nowrap">@DateDisplay.Format(project.CreatedAt)</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-</div>
+                        else if (canMonitor && item.AppName is not null)
+                        {
+                            <button type="button" class="btn-secondary btn-sm" data-monitor-open
+                                    data-url="@Url.Action("Monitoring", "Dokploy", new { id = Model.ServerId, appName = item.AppName })"
+                                    data-name="@item.Name" aria-label="@item.Name için izlemeyi aç" aria-haspopup="dialog">
+                                @Icons.Render("chart", "h-4 w-4") İzle
+                            </button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </details>
+}

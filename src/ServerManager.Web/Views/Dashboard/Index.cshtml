@@ -1,16 +1,34 @@
 @model DashboardSummaryDto
 @inject AuditActionCatalog AuditCatalog
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Genel bakış";
     ViewData["Page"] = "dashboard";
     var canCreate = User.HasPermission(Permissions.ServerCreate);
+    var canServers = User.HasPermission(Permissions.ServerView);
     var canAudit = User.HasPermission(Permissions.AuditView);
+    var summary = DashboardLiveModel.From(Model);
+    var statuses = new[]
+    {
+        ("healthyServers", ServerDisplay.StatusText(ServerStatus.Healthy), Model.HealthyServers),
+        ("warningServers", ServerDisplay.StatusText(ServerStatus.Warning), Model.WarningServers),
+        ("criticalServers", ServerDisplay.StatusText(ServerStatus.Critical), Model.CriticalServers),
+        ("offlineServers", ServerDisplay.StatusText(ServerStatus.Offline), Model.OfflineServers),
+        ("maintenanceServers", ServerDisplay.StatusText(ServerStatus.Maintenance), Model.MaintenanceServers),
+        ("unknownServers", ServerDisplay.StatusText(ServerStatus.Unknown), Model.UnknownServers)
+    };
+    var metrics = new[]
+    {
+        ("cpu", "İşlemci", "cpuText", summary.CpuText),
+        ("memory", "Bellek", "memoryText", summary.MemoryText),
+        ("disk", "Disk", "diskText", summary.DiskText),
+        ("rx", "Gelen trafik", "rxText", summary.RxText)
+    };
 }
 
-<div class="page-header">
+<div class="page-header dashboard-header">
     <div>
-        <h1 class="page-title">Dashboard</h1>
-        <p class="page-lead">Tüm sunucuların anlık durumu, kaynak kullanımı ve son işlemler</p>
+        <h1 class="page-title">Genel bakış</h1>
+        <p class="page-lead" data-live-dashboard="reportingText">@summary.ReportingText</p>
     </div>
     @if (canCreate)
     {
@@ -19,154 +37,165 @@
 </div>
 
 <div class="dashboard-stats">
-    <div class="stat-card">
-        <span class="stat-label">Toplam sunucu</span>
-        <span class="stat-value" data-live-dashboard="totalServers">@Model.TotalServers</span>
-    </div>
-    <div class="stat-card">
-        <span class="stat-label">Online</span>
-        <span class="stat-value text-emerald-600 dark:text-emerald-400" data-live-dashboard="onlineServers">@Model.OnlineServers</span>
-    </div>
-    <div class="stat-card">
-        <span class="stat-label">Offline</span>
-        <span class="stat-value" data-live-dashboard="offlineServers">@Model.OfflineServers</span>
-    </div>
-    <div class="stat-card">
-        <span class="stat-label">Kritik</span>
-        <span class="stat-value text-red-600 dark:text-red-400" data-live-dashboard="criticalServers">@Model.CriticalServers</span>
-    </div>
+    @foreach (var (key, label, field, value) in metrics)
+    {
+        <section class="stat-card" data-stat="@key">
+            <h2 class="stat-label"><span>@Icons.Render(key, "h-5 w-5")</span>@label</h2>
+            <div class="stat-reading">
+                <span class="stat-value" data-live-dashboard="@field">@value</span>
+                <svg viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="wash-@key" x2="0" y2="1">
+                            <stop stop-color="currentColor" stop-opacity=".27" />
+                            <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+                        </linearGradient>
+                    </defs>
+                    <path data-area fill="url(#wash-@key)" />
+                    <path data-spark="@key" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+                </svg>
+            </div>
+            @if (key == "rx")
+            {
+                <p>Giden <span data-live-dashboard="txText">@summary.TxText</span></p>
+            }
+            else
+            {
+                <p>@(key == "disk" ? "En dolu bölümlerin ortalaması" : key == "cpu" ? "Ortalama CPU kullanımı" : "Ortalama RAM kullanımı")</p>
+            }
+        </section>
+    }
 </div>
 
-<div class="dashboard-badges">
-    <span class="badge-success"><span class="badge-dot"></span> Healthy · @Model.HealthyServers</span>
-    <span class="badge-warning"><span class="badge-dot"></span> Warning · @Model.WarningServers</span>
-    <span class="badge-danger"><span class="badge-dot"></span> Critical · @Model.CriticalServers</span>
-    <span class="badge-dark"><span class="badge-dot"></span> Offline · @Model.OfflineServers</span>
-    <span class="badge-info"><span class="badge-dot"></span> Bakımda · @Model.MaintenanceServers</span>
-    <span class="badge-neutral"><span class="badge-dot"></span> Bilinmiyor · @Model.UnknownServers</span>
-</div>
-
-@{
-    var resources = Model.Resources;
-    var hasResources = resources.ReportingServers > 0;
-    var reportingText = hasResources ? $"{resources.ReportingServers} sunucunun ortalaması" : "Henüz metrik gelmedi";
-}
-<div class="dashboard-stats mt-6">
-    <div class="stat-card">
-        <span class="stat-label flex items-center gap-2">@Icons.Render("chart", "h-4 w-4") CPU kullanımı</span>
-        <span class="stat-value" data-live-dashboard="cpuText">@MetricDisplay.Percent(resources.AverageCpuUsagePercent)</span>
-        <span class="text-xs text-slate-400 dark:text-slate-500" data-live-dashboard="reportingText">@reportingText</span>
-    </div>
-    <div class="stat-card">
-        <span class="stat-label flex items-center gap-2">@Icons.Render("database", "h-4 w-4") RAM kullanımı</span>
-        <span class="stat-value" data-live-dashboard="memoryText">@MetricDisplay.Percent(resources.AverageMemoryUsagePercent)</span>
-        <span class="text-xs text-slate-400 dark:text-slate-500" data-live-dashboard="reportingText">@reportingText</span>
-    </div>
-    <div class="stat-card">
-        <span class="stat-label flex items-center gap-2">@Icons.Render("archive", "h-4 w-4") Disk kullanımı</span>
-        <span class="stat-value" data-live-dashboard="diskText">@MetricDisplay.Percent(resources.AverageDiskUsagePercent)</span>
-        <span class="text-xs text-slate-400 dark:text-slate-500">En dolu bölümlerin ortalaması</span>
-    </div>
-    <div class="stat-card">
-        <span class="stat-label flex items-center gap-2">@Icons.Render("signal", "h-4 w-4") Ağ trafiği</span>
-        <span class="stat-value text-xl" data-live-dashboard="rxText">@MetricDisplay.Rate(hasResources ? resources.TotalNetworkRxBytesPerSecond : null)</span>
-        <span class="text-xs text-slate-400 dark:text-slate-500">Giden: <span data-live-dashboard="txText">@MetricDisplay.Rate(hasResources ? resources.TotalNetworkTxBytesPerSecond : null)</span></span>
-    </div>
-</div>
-
-<section class="panel mt-6" data-metric-charts data-series-url="@Url.Action("FleetSeries", "Dashboard", new { range = "24h" })" data-live-range="false">
-    <div class="panel-header">
-        <h2 class="panel-title">Son 24 saat · ortalama kaynak kullanımı</h2>
-        <span class="text-xs text-slate-400">%</span>
-    </div>
-    <div class="panel-body">
-        <div class="dashboard-chart">
-            <canvas data-metric-chart="fleet" aria-label="Ortalama kaynak kullanımı grafiği" role="img"></canvas>
-            <p class="dashboard-chart-empty" data-chart-empty hidden>Henüz metrik verisi yok.</p>
+<div class="dashboard-overview">
+    <section class="panel trend-panel" data-metric-charts data-series-url="@Url.Action("FleetSeries", "Dashboard", new { range = "24h" })" data-live-range="true">
+        <div class="panel-header">
+            <h2 class="panel-title">Kaynak kullanımı</h2>
+            <div class="periods" role="group" aria-label="Grafik zaman aralığı">
+                @foreach (var range in MetricRanges.All)
+                {
+                    var code = MetricRanges.Code(range);
+                    <button type="button" data-fleet-range="@Url.Action("FleetSeries", "Dashboard", new { range = code })"
+                            aria-pressed="@(code == "24h" ? "true" : "false")" aria-label="@MetricRanges.DisplayName(range)"
+                            title="@MetricRanges.DisplayName(range)">@code.Replace("h","sa").Replace("d","g")</button>
+                }
+            </div>
         </div>
-    </div>
-</section>
+        <div class="dashboard-chart">
+            <canvas data-metric-chart="fleet" aria-label="Ortalama CPU, bellek ve disk kullanımı" role="img"></canvas>
+            <p class="dashboard-chart-empty" data-chart-empty role="status">Ölçümler yükleniyor…</p>
+        </div>
+    </section>
+    <section class="panel health-panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Sunucu durumu</h2>
+            <span class="badge-success"><span data-live-dashboard="onlineServers">@Model.OnlineServers</span> çevrimiçi</span>
+        </div>
+        <div class="health-body">
+            <div class="health-ring">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle cx="60" cy="60" r="52" />
+                    @foreach (var (field, _, _) in statuses)
+                    {
+                        <circle cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100" data-status="@field" />
+                    }
+                </svg>
+                <strong data-live-dashboard="totalServers">@Model.TotalServers</strong>
+                <span>Sunucu</span>
+            </div>
+            <ul>
+                @foreach (var (field, label, count) in statuses)
+                {
+                    <li data-status="@field">@label <strong data-live-dashboard="@field">@count</strong></li>
+                }
+            </ul>
+        </div>
+    </section>
+</div>
 
 <div class="dashboard-lists">
-    <section class="panel">
-        <div class="panel-header">
-            <h2 class="panel-title">Son eklenen sunucular</h2>
-            <a asp-controller="Servers" asp-action="Index" class="panel-link" title="Tüm sunucuları listele">Tümü</a>
-        </div>
-        @if (Model.RecentServers.Count == 0)
-        {
-            <div class="empty-state">
-                <span class="empty-state-icon">@Icons.Render("server", "h-6 w-6")</span>
-                <p class="empty-state-title">Henüz sunucu eklenmedi</p>
-                <p>İlk sunucunuzu ekleyerek başlayın.</p>
-                @if (canCreate)
-                {
-                    <a asp-controller="Servers" asp-action="Create" class="btn-primary btn-sm mt-3" title="Panele yeni Linux sunucusu ekle">@Icons.Render("plus", "h-4 w-4") Sunucu ekle</a>
-                }
+    @if (canServers)
+    {
+        <section class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Son eklenen sunucular</h2>
+                <a asp-controller="Servers" asp-action="Index" class="panel-link" title="Tüm sunucuları listele">Tümü</a>
             </div>
-        }
-        else
-        {
-            <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-                @foreach (var server in Model.RecentServers)
-                {
-                    <li data-live-server-row="@server.Id">
-                        <a asp-controller="Servers" asp-action="Details" asp-route-id="@server.Id" title="Sunucu ayrıntılarını aç" class="flex items-center gap-4 px-5 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">@Icons.Render("server", "h-5 w-5")</span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">@server.Name</span>
-                                <span class="block truncate font-mono text-xs text-slate-500">@server.IpAddress · @ServerDisplay.EnvironmentText(server.Environment)</span>
-                            </span>
-                            <span class="@ServerDisplay.StatusBadgeClass(server.Status)" data-live-status><span class="badge-dot"></span><span data-live-status-text>@ServerDisplay.StatusText(server.Status)</span></span>
-                        </a>
-                    </li>
-                }
-            </ul>
-        }
-    </section>
-
-    <section class="panel">
-        <div class="panel-header">
-            <h2 class="panel-title">Son sistem olayları</h2>
-            @if (canAudit)
+            @if (Model.RecentServers.Count == 0)
             {
-                <a asp-controller="AuditLogs" asp-action="Index" class="panel-link" title="Tüm audit kayıtlarını aç">Tümü</a>
+                <div class="empty-state">
+                    <span class="empty-state-icon">@Icons.Render("server", "h-6 w-6")</span>
+                    <p class="empty-state-title">Henüz sunucu eklenmedi</p>
+                    @if (canCreate)
+                    {
+                        <a asp-controller="Servers" asp-action="Create" class="btn-primary btn-sm mt-3" title="Panele yeni Linux sunucusu ekle">@Icons.Render("plus", "h-4 w-4") Sunucu ekle</a>
+                    }
+                </div>
             }
-        </div>
-        @if (Model.RecentEvents.Count == 0)
-        {
-            <div class="empty-state">
-                <span class="empty-state-icon">@Icons.Render("clipboard", "h-6 w-6")</span>
-                <p>Henüz kayıtlı olay yok.</p>
+            else
+            {
+                <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var server in Model.RecentServers)
+                    {
+                        <li data-live-server-row="@server.Id">
+                            <a asp-controller="Servers" asp-action="Details" asp-route-id="@server.Id" title="Sunucu ayrıntılarını aç" class="flex items-center gap-4 px-5 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">@Icons.Render("server", "h-5 w-5")</span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">@server.Name</span>
+                                    <span class="block truncate font-mono text-xs text-slate-500 dark:text-slate-400">@server.IpAddress · @ServerDisplay.EnvironmentText(server.Environment)</span>
+                                </span>
+                                <span class="@ServerDisplay.StatusBadgeClass(server.Status)" data-live-status><span class="badge-dot"></span><span data-live-status-text>@ServerDisplay.StatusText(server.Status)</span></span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    @if (canAudit)
+    {
+        <section class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Son sistem olayları</h2>
+                <a asp-controller="AuditLogs" asp-action="Index" class="panel-link" title="Tüm audit kayıtlarını aç">Tümü</a>
             </div>
-        }
-        else
-        {
-            <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-                @foreach (var log in Model.RecentEvents)
-                {
-                    <li class="flex items-start gap-3 px-5 py-3">
-                        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full @(log.IsSuccess ? "bg-emerald-500" : "bg-red-500")"></span>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-sm text-slate-800 dark:text-slate-200">
-                                <span class="font-medium">@AuditCatalog.DisplayName(log.Action)</span>
-                                @if (!string.IsNullOrEmpty(log.TargetName))
-                                {
-                                    <span class="text-slate-500"> · @log.TargetName</span>
-                                }
-                            </p>
-                            <p class="truncate text-xs text-slate-500">@log.UserName · @DateDisplay.Relative(log.CreatedAt)</p>
-                        </div>
-                    </li>
-                }
-            </ul>
-        }
-    </section>
+            @if (Model.RecentEvents.Count == 0)
+            {
+                <div class="empty-state">
+                    <span class="empty-state-icon">@Icons.Render("clipboard", "h-6 w-6")</span>
+                    <p>Henüz kayıtlı olay yok.</p>
+                </div>
+            }
+            else
+            {
+                <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var log in Model.RecentEvents)
+                    {
+                        <li class="flex items-start gap-3 px-5 py-3">
+                            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full @(log.IsSuccess ? "bg-emerald-500" : "bg-red-500")"></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm text-slate-800 dark:text-slate-200">
+                                    <span class="font-medium">@AuditCatalog.DisplayName(log.Action)</span>
+                                    @if (!string.IsNullOrEmpty(log.TargetName))
+                                    {
+                                        <span class="text-slate-500 dark:text-slate-400"> · @log.TargetName</span>
+                                    }
+                                </p>
+                                <p class="truncate text-xs text-slate-500 dark:text-slate-400">@log.UserName · @DateDisplay.Relative(log.CreatedAt)</p>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
 </div>
 
 <div data-live-fleet data-hub-url="@Url.Content("~" + MonitoringHub.Path)" data-dashboard-url="@Url.Action("Live", "Dashboard")" hidden></div>
 
 @section Scripts {
     <script src="~/lib/chart.js/chart.umd.min.js"></script>
-    <script src="~/lib/signalr/signalr.min.js"></script>
+    @if (canServers)
+    {
+        <script src="~/lib/signalr/signalr.min.js"></script>
+    }
 }

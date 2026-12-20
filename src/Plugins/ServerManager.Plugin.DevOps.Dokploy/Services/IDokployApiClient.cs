@@ -10,5 +10,7 @@ public interface IDokployApiClient
 
     Task<ServiceResult<string>> GetVersionAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default);
 
+    Task<ServiceResult<DokployMonitoringDto>> GetMonitoringAsync(string baseUrl, string apiKey, string appName, CancellationToken cancellationToken = default);
+
     Task<ServiceResult<IReadOnlyList<DokployProjectDto>>> GetProjectsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>Mag</title>
+  <defs>
+    <linearGradient id="fold" x2=".2" y2="1">
+      <stop stop-color="#71e3ff"/>
+      <stop offset="1" stop-color="#2674ff"/>
+    </linearGradient>
+    <linearGradient id="face" x1="1" y1="0" x2="0" y2="1">
+      <stop stop-color="#598bff"/>
+      <stop offset="1" stop-color="#2246ef"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#face)" d="M2 41V15l10-7 12 14L36 8l10 7v26l-10-6V23L24 37 12 23v12z"/>
+  <path fill="url(#fold)" d="M2 41V15l10-7v27zm22-19L36 8v15L24 37z"/>
+</svg>

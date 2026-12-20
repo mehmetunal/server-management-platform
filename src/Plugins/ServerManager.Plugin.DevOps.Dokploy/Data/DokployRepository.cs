@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ServerManager.Domain.Entities;
 using ServerManager.Infrastructure.Persistence;
 using ServerManager.Infrastructure.Repositories;
 using ServerManager.Plugin.DevOps.Dokploy.Domain;
@@ -11,6 +12,14 @@ public class DokployRepository : Repository<DokployInstance>, IDokployRepository
     public DokployRepository(ApplicationDbContext context) : base(context)
     {
     }
+
+    public async Task<IReadOnlyList<ContainerMetricSample>> GetRecentMetricsAsync(
+        Guid serverId, string[] containers, DateTime since, CancellationToken cancellationToken) =>
+        await _context.ContainerMetricSamples.AsNoTracking()
+            .Where(s => s.ServerId == serverId && s.CollectedAt >= since && s.State == "running" && containers.Contains(s.ContainerName))
+            .OrderByDescending(s => s.CollectedAt)
+            .Take(240)
+            .ToListAsync(cancellationToken);
 
     public Task<DokployInstance?> GetByServerIdAsync(Guid serverId, CancellationToken cancellationToken = default) =>
         _dbSet.FirstOrDefaultAsync(i => i.ServerId == serverId, cancellationToken);

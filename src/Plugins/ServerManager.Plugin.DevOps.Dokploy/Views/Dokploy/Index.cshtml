@@ -1,6 +1,7 @@
 @model DokployPageViewModel
 @{
     ViewData["Title"] = $"{Model.ServerName} · Dokploy";
+    var canManage = User.HasPermission(DokployPermissions.Manage);
     ViewData["Page"] = "dokploy";
     ViewData[PluginContent.PagePluginKey] = DokployPlugin.SystemName;
 }
@@ -13,6 +14,12 @@
         <span class="text-xs text-slate-400" data-panel-updated></span>
     </div>
     <div class="dokploy-toolbar-actions">
+        @if (canManage)
+        {
+            <button type="button" class="btn-primary" data-edit-dokploy aria-expanded="false" aria-controls="dokploy-settings">
+                @Icons.Render("pencil", "h-4 w-4") Bilgileri düzenle
+            </button>
+        }
         <button type="button" class="btn-secondary" data-health-check data-url="@Url.Action("HealthCheck", new { id = Model.ServerId })" title="Sunucudaki servisleri ve panelin /api/health yanıtını şimdi kontrol et">
             <span class="spinner" data-spinner hidden></span>
             @Icons.Render("shield", "h-4 w-4") Sağlık kontrolü
@@ -24,6 +31,11 @@
     </div>
 </div>
 
+@if (canManage)
+{
+    <partial name="_Settings" model="Model" />
+}
+
 <div data-remote-panel data-url="@Url.Action("StatusPanel", new { id = Model.ServerId })">
     <section class="panel">
         <div class="empty-state">
@@ -33,6 +45,12 @@
     </section>
 </div>
 
+@if (User.HasPermission(Permissions.DockerView))
+{
+    <partial name="_Monitoring" />
+}
+
 @section Scripts {
+    <script src="~/lib/chart.js/chart.umd.min.js"></script>
     <script src="~/lib/signalr/signalr.min.js"></script>
 }

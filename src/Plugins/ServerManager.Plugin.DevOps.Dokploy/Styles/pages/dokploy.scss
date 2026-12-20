@@ -21,5 +21,100 @@
 }
 
 .dokploy-settings {
-  @apply max-w-2xl space-y-5;
+  @apply mb-6;
+
+  .dokploy-fields {
+    @apply grid gap-5 p-5 lg:grid-cols-2;
+  }
+
+  .dokploy-actions {
+    @apply flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800;
+  }
+}
+
+.dokploy-project {
+  @apply text-xs text-slate-500 dark:text-slate-400;
+  overflow-wrap: anywhere;
+
+  & + & { @apply border-t border-slate-200 dark:border-slate-700; }
+
+  summary {
+    @apply grid cursor-pointer list-none items-center gap-3 bg-slate-50 px-4 py-4 transition-colors hover:bg-slate-100 sm:px-5 dark:bg-slate-950/50 dark:hover:bg-slate-800/60;
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+
+    &::-webkit-details-marker { display: none; }
+    strong { @apply mb-0.5 block text-base; }
+  }
+
+  strong { @apply font-semibold text-slate-900 dark:text-slate-100; }
+  .dokploy-chevron { @apply h-4 w-4 -rotate-90 motion-safe:transition-transform; }
+  &[open] .dokploy-chevron { @apply rotate-0; }
+  .dokploy-total, .dokploy-usage { @apply text-right tabular-nums; }
+  .dokploy-usage {
+    @apply whitespace-nowrap;
+    strong { @apply text-sm; }
+    progress { @apply mt-1.5 block; }
+  }
+}
+
+.dokploy-workloads {
+  li {
+    @apply grid items-center gap-3 border-t border-slate-100 px-4 py-2.5 hover:bg-slate-50 sm:px-5 dark:border-slate-800 dark:hover:bg-slate-800/30;
+    grid-template-columns: 2rem minmax(0, 1fr) minmax(10rem, 28%) auto;
+  }
+
+  .dokploy-kind {
+    @apply flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300;
+  }
+
+  .dokploy-service strong { @apply block text-sm font-medium; }
+
+  progress {
+    @apply h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-slate-200 text-emerald-500 dark:bg-slate-800;
+    &::-webkit-progress-bar { background: transparent; }
+    &::-webkit-progress-value { @apply rounded-full bg-current; }
+    &::-moz-progress-bar { @apply rounded-full bg-current; }
+  }
+
+  @media (max-width: 639px) {
+    li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.5rem; }
+    .dokploy-kind { display: none; }
+    .dokploy-usage { grid-area: 2 / 1 / 3 / -1; text-align: left; }
+  }
+}
+
+.dokploy-monitor {
+  @apply m-auto rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100;
+  width: min(1120px, 96vw);
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+
+  &::backdrop { background: rgb(0 0 0 / 64%); backdrop-filter: blur(3px); }
+
+  header, .dokploy-monitor-info {
+    @apply flex items-center justify-between gap-3 px-4 sm:px-6;
+  }
+  header {
+    @apply sticky top-0 z-10 border-b border-slate-200 bg-white py-4 dark:border-slate-800 dark:bg-slate-950;
+    overflow-wrap: anywhere;
+  }
+  .dokploy-monitor-info, .dokploy-monitor-note {
+    @apply py-3 text-xs text-slate-600 dark:text-slate-400;
+  }
+  .dokploy-monitor-note { @apply px-4 sm:px-6; }
+  .dokploy-monitor-grid {
+    @apply grid gap-4 px-4 pb-1 sm:px-6 md:grid-cols-2;
+  }
+  section {
+    @apply min-w-0 rounded-xl border border-slate-200 p-4 sm:p-5 dark:border-slate-800;
+    h3 { @apply text-sm font-semibold; }
+    p { @apply mt-1.5 text-sm tabular-nums text-slate-600 dark:text-slate-400; }
+  }
+  progress {
+    @apply mt-3 block h-3 w-full appearance-none overflow-hidden rounded-full border-none bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-100;
+    &::-webkit-progress-bar { background: transparent; }
+    &::-webkit-progress-value { @apply bg-current; }
+    &::-moz-progress-bar { @apply bg-current; }
+  }
+  .dokploy-plot { @apply relative mt-4 h-44; }
 }

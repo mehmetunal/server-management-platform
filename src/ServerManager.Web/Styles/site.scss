@@ -4,6 +4,7 @@
 @use "base/tokens";
 @use "base/base";
 @use "layout/shell";
+@use "layout/auth";
 @use "layout/sidebar";
 @use "layout/alert-bell";
 @use "components/utilities";
@@ -31,9 +32,6 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-// Siyah-beyaz (Dokploy tarzı) tema.
-// brand: açık temada siyah, koyu temada beyaz olan vurgu rengi; değerler base/_tokens.scss'te tema ile değişir.
-// slate: mavimsiz nötr gri; mevcut 1.100+ slate sınıfı bu sayede tek yerden siyah-beyaza döner.
 @theme inline {
   --color-brand-50: var(--brand-50);
   --color-brand-100: var(--brand-100);
@@ -50,17 +48,17 @@
 }
 
 @theme {
-  --color-slate-50: #fafafa;
-  --color-slate-100: #f4f4f4;
-  --color-slate-200: #e6e6e6;
-  --color-slate-300: #d4d4d4;
-  --color-slate-400: #a1a1a1;
-  --color-slate-500: #737373;
-  --color-slate-600: #525252;
-  --color-slate-700: #3a3a3a;
-  --color-slate-800: #262626;
-  --color-slate-900: #141414;
-  --color-slate-950: #0a0a0a;
+  --color-slate-50: #f5f8fd;
+  --color-slate-100: #edf2fa;
+  --color-slate-200: #dfe6f1;
+  --color-slate-300: #c5cfdf;
+  --color-slate-400: #97a7be;
+  --color-slate-500: #62738d;
+  --color-slate-600: #475973;
+  --color-slate-700: #31445e;
+  --color-slate-800: #22304a;
+  --color-slate-900: #111c30;
+  --color-slate-950: #080f1d;
 
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;

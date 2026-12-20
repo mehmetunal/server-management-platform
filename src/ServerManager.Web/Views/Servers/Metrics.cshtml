@@ -27,7 +27,6 @@
             var code = MetricRanges.Code(range);
             <a asp-action="Metrics" asp-route-id="@server.Id" asp-route-range="@code"
                class="range-option @(range == Model.Range ? "is-active" : "")"
-               title="@MetricRanges.DisplayName(range)"
                data-range-link
                data-series-url="@Url.Action("MetricSeries", new { id = server.Id, range = code })"
                data-live="@(range == MetricRange.OneHour ? "true" : "false")"

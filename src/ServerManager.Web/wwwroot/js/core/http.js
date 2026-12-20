@@ -72,8 +72,10 @@ async function send(url, init) {
     }
 }
 
-export function getJson(url) {
-    return send(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+export function getJson(url, { background = false } = {}) {
+    const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+    if (background) headers['X-Background-Poll'] = '1';
+    return send(url, { headers });
 }
 
 export function postForm(url, data) {

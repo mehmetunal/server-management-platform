@@ -68,7 +68,7 @@
                     <a asp-controller="Servers" asp-action="Index" asp-route-groupId="@server.GroupId" class="@ServerGroupDisplay.BadgeClass(server.GroupColor)" title="Bu gruptaki sunucuları listele">@server.GroupName</a>
                 }
             </div>
-            <p class="page-lead font-mono">@server.Username@@@server.IpAddress:@server.SshPort · @(server.OperatingSystem ?? "İşletim sistemi bilinmiyor")</p>
+            <p class="page-lead font-mono break-words">@server.Username@@@server.IpAddress:@server.SshPort · @(server.OperatingSystem ?? "İşletim sistemi bilinmiyor")</p>
         </div>
         <div class="flex flex-wrap gap-2">
             @if (canConnect)
@@ -137,7 +137,10 @@
         }
     </section>
 
-    <nav class="tab-list" aria-label="Sunucu sekmeleri">
+    <nav class="tab-list server-tabs" aria-label="Sunucu sekmeleri">
+        <button type="button" class="server-tabs-toggle" aria-expanded="false">
+            Sekmeler @Icons.Render("chevron-down", "h-4 w-4")
+        </button>
         <a asp-controller="Servers" asp-action="Details" asp-route-id="@server.Id" class="tab @(Model.ActiveTab == ServerPageViewModel.OverviewTab ? "is-active" : "")" title="Sunucu özeti ve son durum">Overview</a>
         <a asp-controller="Servers" asp-action="Metrics" asp-route-id="@server.Id" class="tab @(Model.ActiveTab == ServerPageViewModel.MetricsTab ? "is-active" : "")" title="Kaynak kullanım grafikleri">Metrics</a>
         @if (canViewDocker)

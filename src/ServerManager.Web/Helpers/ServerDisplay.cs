@@ -7,10 +7,10 @@ public static class ServerDisplay
 {
     public static string StatusText(ServerStatus status) => status switch
     {
-        ServerStatus.Healthy => "Healthy",
-        ServerStatus.Warning => "Warning",
-        ServerStatus.Critical => "Critical",
-        ServerStatus.Offline => "Offline",
+        ServerStatus.Healthy => "Sağlıklı",
+        ServerStatus.Warning => "Uyarı",
+        ServerStatus.Critical => "Kritik",
+        ServerStatus.Offline => "Çevrimdışı",
         ServerStatus.Maintenance => "Bakımda",
         _ => "Bilinmiyor"
     };

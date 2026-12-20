@@ -1,6 +1,6 @@
 @layer components {
   .app-sidebar {
-    @apply fixed inset-y-0 left-0 z-50 flex w-[4.5rem] translate-x-0 flex-col border-r border-slate-200 bg-white text-slate-600 transition-[width] dark:border-slate-800 dark:bg-black dark:text-slate-400 duration-200;
+    @apply fixed inset-y-0 left-0 z-50 flex w-[4.5rem] translate-x-0 flex-col border-r border-slate-200 bg-white text-slate-600 transition-[width] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 duration-200;
 
     &.is-open {
       @apply w-64;
@@ -17,6 +17,31 @@
     }
   }
 
+  @media (max-width: 639px) {
+    .app-sidebar:not(.is-open) { visibility: hidden; }
+  }
+
+  .sidebar-product { @apply text-slate-900 dark:text-white; }
+
+  .sidebar-search {
+    @apply mx-4 mt-4 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-slate-500 focus-within:border-brand-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400;
+
+    input {
+      @apply h-9 min-w-0 flex-1 text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-white dark:placeholder:text-slate-400;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .app-sidebar:not(.is-open) .sidebar-search { display: none; }
+  }
+  @media (min-width: 1024px) {
+    html.sidebar-collapsed .sidebar-search { display: none; }
+  }
+
+  .nav-section:not(:has(.nav-link:not([hidden]))), .app-sidebar-nav.is-filtering .nav-group {
+    display: none;
+  }
+
   .app-sidebar-nav {
     scrollbar-width: none;
 
@@ -26,18 +51,53 @@
   }
 
   .nav-group {
-    @apply px-3 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500;
+    @apply flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-offset-[-2px] dark:text-slate-300 dark:hover:bg-slate-800;
+
+    svg { @apply size-[18px] shrink-0; }
+    .nav-chevron { @apply ml-auto size-4 -rotate-90 text-slate-500 motion-safe:transition-transform; }
+
+    &[aria-expanded="true"] {
+      @apply font-semibold text-slate-950 dark:text-white;
+      .nav-chevron { @apply rotate-0; }
+    }
+  }
+
+  .nav-panel {
+    display: grid;
+    grid-template-rows: 1fr;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: grid-template-rows 180ms ease, visibility 180ms;
+    }
+  }
+
+  .nav-items {
+    @apply min-h-0 overflow-hidden;
+  }
+
+  .app-sidebar-nav:not(.is-filtering) {
+    .nav-group[aria-expanded="false"] + .nav-panel {
+      grid-template-rows: 0fr;
+      visibility: hidden;
+    }
+
+    .nav-items {
+      @apply ml-5 border-l border-slate-200 pl-2 dark:border-slate-800;
+      .nav-link { @apply gap-2 px-2 text-[13px]; }
+      .nav-link svg { @apply size-4; }
+    }
   }
 
   .nav-link {
-    @apply flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white;
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white;
 
     svg {
       @apply h-[18px] w-[18px] shrink-0;
     }
 
     &.is-active {
-      @apply bg-slate-100 text-slate-900 hover:bg-slate-100 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-900;
+      @apply bg-brand-50 text-brand-700 hover:bg-brand-50 dark:bg-brand-100 dark:text-brand-300 dark:hover:bg-brand-100;
+      box-shadow: inset 3px 0 var(--brand-600);
     }
 
     &.is-disabled {
@@ -50,80 +110,36 @@
   }
 
   .sidebar-close {
-    @apply hidden shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white;
+    @apply hidden shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white;
   }
 
   .app-sidebar.is-open .sidebar-close {
     @apply inline-flex lg:hidden;
   }
 
-  .app-sidebar:not(.is-open) {
-    .sidebar-brand {
-      @apply justify-center px-2;
-    }
+  @mixin compact-sidebar {
+    .sidebar-brand { @apply justify-center px-2; }
+    .sidebar-brand-copy, .nav-soon, .nav-group { display: none; }
+    .app-sidebar-nav { @apply px-2; }
 
-    .sidebar-brand-copy,
-    .nav-soon {
-      @apply hidden;
-    }
-
-    .nav-group {
-      @apply mx-auto my-2 h-px w-8 overflow-hidden p-0 text-[0px];
-    }
-
-    .nav-link {
-      @apply justify-center gap-0 px-2 text-[0px];
-    }
-
-    .app-sidebar-nav {
-      @apply px-2;
+    .app-sidebar-nav:not(.is-filtering) {
+      .nav-section { @apply border-t border-slate-200 py-1 dark:border-slate-800; }
+      .nav-group[aria-expanded] + .nav-panel {
+        grid-template-rows: 1fr;
+        visibility: visible;
+        transition: none;
+      }
+      .nav-items { @apply ml-0 border-0 pl-0; }
+      .nav-link { @apply justify-center gap-0 px-2 text-[0px]; }
+      .nav-link svg { @apply size-[18px]; }
     }
   }
 
+  @media (max-width: 1023px) {
+    .app-sidebar:not(.is-open) { @include compact-sidebar; }
+  }
+
   @media (min-width: 1024px) {
-    .app-sidebar:not(.is-open) {
-      .sidebar-brand {
-        @apply justify-start gap-3 px-5;
-      }
-
-      .sidebar-brand-copy {
-        @apply block;
-      }
-
-      .nav-group {
-        @apply mx-0 my-0 h-auto w-auto overflow-visible px-3 pb-1 pt-4 text-[11px];
-      }
-
-      .nav-link {
-        @apply justify-start gap-3 px-3 text-sm;
-      }
-
-      .app-sidebar-nav {
-        @apply px-3;
-      }
-    }
-
-    html.sidebar-collapsed .app-sidebar {
-      .sidebar-brand {
-        @apply justify-center px-2;
-      }
-
-      .sidebar-brand-copy,
-      .nav-soon {
-        @apply hidden;
-      }
-
-      .nav-group {
-        @apply mx-auto my-2 h-px w-8 overflow-hidden p-0 text-[0px];
-      }
-
-      .nav-link {
-        @apply justify-center gap-0 px-2 text-[0px];
-      }
-
-      .app-sidebar-nav {
-        @apply px-2;
-      }
-    }
+    html.sidebar-collapsed .app-sidebar { @include compact-sidebar; }
   }
 }

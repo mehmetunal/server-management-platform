@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using ServerManager.Application.Auditing;
 using ServerManager.Application.Common;
@@ -10,6 +11,7 @@ using ServerManager.Application.Interfaces;
 using ServerManager.Application.Interfaces.Repositories;
 using ServerManager.Application.Interfaces.Security;
 using ServerManager.Application.Interfaces.Services;
+using ServerManager.Application.Interfaces.ServerSystem;
 using ServerManager.Application.Interfaces.Ssh;
 using ServerManager.Domain.Entities;
 using ServerManager.Plugin.DevOps.Dokploy.Core;
@@ -28,6 +30,8 @@ public class DokployService : IDokployService
 
     private readonly IServerRepository _serverRepository;
     private readonly IServerConnectionProvider _connectionProvider;
+    private readonly IMemoryCache _cache;
+    private readonly IResourceUsageInspector _inspector;
     private readonly IDokployRepository _dokployRepository;
     private readonly IDokployProvider _provider;
     private readonly IDokployApiClient _apiClient;
@@ -43,6 +47,8 @@ public class DokployService : IDokployService
     public DokployService(
         IServerRepository serverRepository,
         IServerConnectionProvider connectionProvider,
+        IMemoryCache cache,
+        IResourceUsageInspector inspector,
         IDokployRepository dokployRepository,
         IDokployProvider provider,
         IDokployApiClient apiClient,
@@ -57,6 +63,8 @@ public class DokployService : IDokployService
     {
         _serverRepository = serverRepository;
         _connectionProvider = connectionProvider;
+        _cache = cache;
+        _inspector = inspector;
         _dokployRepository = dokployRepository;
         _provider = provider;
         _apiClient = apiClient;
@@ -122,18 +130,104 @@ public class DokployService : IDokployService
         });
     }
 
-    public async Task<ServiceResult<IReadOnlyList<DokployProjectDto>>> GetProjectsAsync(Guid serverId, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<DokployProjectsDto>> GetProjectsAsync(Guid serverId, bool includeMemory, CancellationToken cancellationToken = default)
     {
         var instance = await _dokployRepository.GetByServerIdAsync(serverId, cancellationToken);
         if (instance is null)
-            return ServiceResult<IReadOnlyList<DokployProjectDto>>.NotFound(NotDetectedMessage);
+            return ServiceResult<DokployProjectsDto>.NotFound(NotDetectedMessage);
 
         var apiKey = TryUnprotect(instance);
         if (apiKey is null)
-            return ServiceResult<IReadOnlyList<DokployProjectDto>>.Failure(ApiKeyRequiredMessage, ServiceErrorType.Validation);
+            return ServiceResult<DokployProjectsDto>.Failure(ApiKeyRequiredMessage, ServiceErrorType.Validation);
 
-        return await _apiClient.GetProjectsAsync(instance.BaseUrl, apiKey, cancellationToken);
+        var result = await _apiClient.GetProjectsAsync(instance.BaseUrl, apiKey, cancellationToken);
+        if (!result.IsSuccess)
+            return ServiceResult<DokployProjectsDto>.Failure(result.Message ?? "Projeler alınamadı.", result.ErrorType);
+
+        var projects = result.Data!;
+        RememberApps(instance, projects);
+        string? notice = null;
+        if (projects.Any(p => p.Workloads.Count > 0))
+        {
+            notice = includeMemory
+                ? await LoadMemoryAsync(serverId, projects, cancellationToken)
+                : "Bellek kullanımını görmek için Docker görüntüleme izni gerekir.";
+        }
+        return ServiceResult<DokployProjectsDto>.Success(new(projects, notice));
     }
+
+    // Yalnızca bu sunucunun Dokploy listesindeki adlar sorgulanabilir. Ölçümler önbelleğe alınmaz.
+    private HashSet<string> RememberApps(DokployInstance instance, IReadOnlyList<DokployProjectDto> projects)
+    {
+        var names = projects.SelectMany(p => p.Workloads).Select(w => w.AppName).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return _cache.Set((nameof(DokployService), instance.Id, instance.UpdatedAt), names, TimeSpan.FromMinutes(2));
+    }
+
+    public async Task<ServiceResult<DokployMonitoringDto>> GetMonitoringAsync(Guid serverId, string appName, CancellationToken cancellationToken = default)
+    {
+        var instance = await _dokployRepository.GetByServerIdAsync(serverId, cancellationToken);
+        if (instance is null)
+            return ServiceResult<DokployMonitoringDto>.NotFound(NotDetectedMessage);
+
+        var key = TryUnprotect(instance);
+        if (key is null)
+            return ServiceResult<DokployMonitoringDto>.Failure(ApiKeyRequiredMessage, ServiceErrorType.Validation);
+
+        if (!_cache.TryGetValue((nameof(DokployService), instance.Id, instance.UpdatedAt), out HashSet<string>? names) || names is null)
+        {
+            var projects = await _apiClient.GetProjectsAsync(instance.BaseUrl, key, cancellationToken);
+            if (!projects.IsSuccess)
+                return ServiceResult<DokployMonitoringDto>.Failure(projects.Message ?? "Projeler alınamadı.", projects.ErrorType);
+            names = RememberApps(instance, projects.Data!);
+        }
+
+        if (string.IsNullOrWhiteSpace(appName) || !names.Contains(appName))
+            return ServiceResult<DokployMonitoringDto>.NotFound("Servis bulunamadı. Proje listesini yenileyin.");
+
+        var result = await _apiClient.GetMonitoringAsync(instance.BaseUrl, key, appName, cancellationToken);
+        if (result.ErrorType == ServiceErrorType.Forbidden ||
+            result.Data?.Memory.LastOrDefault()?.Time >= _timeProvider.GetUtcNow().AddMinutes(-1))
+            return result;
+
+        // Bazı kurulumlarda Dokploy yalnızca kendi izleme ekranı açıkken örnek toplar.
+        var connection = await _connectionProvider.GetAsync(serverId, cancellationToken);
+        if (!connection.IsSuccess)
+            return result;
+
+        var usage = await _inspector.GetContainerUsageAsync(connection.Data!.Context, cancellationToken);
+        if (!usage.IsSuccess)
+            return result;
+
+        var current = usage.Data!.Where(c => DokployMemory.Owner(c) == appName)
+            .Select(c => c.Stats).Where(s => s.MemoryUsageBytes > 0 || s.MemoryLimitBytes > 0).ToArray();
+        if (current.Length == 0)
+            return result;
+
+        var now = _timeProvider.GetUtcNow();
+        var containers = current.Select(s => s.Name).ToArray();
+        var history = await _dokployRepository.GetRecentMetricsAsync(serverId, containers, now.UtcDateTime.AddHours(-1), cancellationToken);
+        return ServiceResult<DokployMonitoringDto>.Success(DokployDockerMetrics.Build(history, current, now));
+    }
+
+    private async Task<string?> LoadMemoryAsync(Guid serverId, IReadOnlyList<DokployProjectDto> projects, CancellationToken cancellationToken)
+    {
+        const string unavailable = "Bellek kullanımı alınamadı. Sunucunun SSH bağlantısını ve Docker erişimini kontrol edin.";
+        var connection = await _connectionProvider.GetAsync(serverId, cancellationToken);
+        if (!connection.IsSuccess)
+            return unavailable;
+
+        var usage = await _inspector.GetContainerUsageAsync(connection.Data!.Context, cancellationToken);
+        if (!usage.IsSuccess)
+            return unavailable;
+
+        DokployMemory.Apply(projects, usage.Data!);
+        return projects.Any(p => p.MeasuredCount < p.Workloads.Count)
+            ? "“—” işaretli servisler için bu sunucuda bellek ölçümü bulunamadı. Toplamlar yalnızca ölçülen servisleri içerir."
+            : null;
+    }
+
+    public async Task<DokployInstanceDto?> GetSavedInstanceAsync(Guid serverId, CancellationToken cancellationToken = default) =>
+        (await _dokployRepository.GetByServerIdAsync(serverId, cancellationToken))?.ToDto();
 
     public async Task<ServiceResult> SaveSettingsAsync(Guid serverId, DokploySettingsDto dto, CancellationToken cancellationToken = default)
     {
@@ -169,6 +263,19 @@ public class DokployService : IDokployService
         }
 
         var urlChanged = !string.Equals(instance.BaseUrl, baseUrl, StringComparison.Ordinal);
+        // Kayıtlı anahtarı kullanıcıdan tekrar almadan başka bir hedefe göndermeyin.
+        if (urlChanged && instance.EncryptedApiKey is not null && dto.ApiKey is null)
+            return ServiceResult.ValidationFailure(nameof(DokploySettingsDto.ApiKey),
+                "Adres değişti. Yeni adres için API anahtarını girin veya önce kayıtlı anahtarı kaldırın.");
+
+        if (urlChanged)
+        {
+            instance.Status = DokployStatus.Unknown;
+            instance.StatusMessage = null;
+            instance.LastHealthCheckAt = null;
+            instance.LastResponseTimeMs = null;
+            instance.Version = null;
+        }
         instance.BaseUrl = baseUrl;
         if (dto.ApiKey is not null)
             instance.EncryptedApiKey = _secretProtector.Protect(dto.ApiKey);

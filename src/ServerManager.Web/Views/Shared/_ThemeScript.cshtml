@@ -1,6 +1,6 @@
 <script nonce="@Context.GetCspNonce()">
     (function () {
-        var theme = localStorage.getItem('sm-theme') || 'system';
+        var theme = localStorage.getItem('sm-theme') || 'dark';
         var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);
         if (localStorage.getItem('sm-sidebar') === 'collapsed')

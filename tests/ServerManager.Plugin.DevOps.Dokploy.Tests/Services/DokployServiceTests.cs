@@ -1,13 +1,17 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using ServerManager.Application.Auditing;
 using ServerManager.Application.Common;
 using ServerManager.Application.DTOs.AuditLogs;
 using ServerManager.Application.DTOs.Ssh;
+using ServerManager.Application.DTOs.Docker;
+using ServerManager.Application.ResourceUsage;
 using ServerManager.Application.Interfaces;
 using ServerManager.Application.Interfaces.Repositories;
 using ServerManager.Application.Interfaces.Services;
+using ServerManager.Application.Interfaces.ServerSystem;
 using ServerManager.Application.Interfaces.Ssh;
 using ServerManager.Application.Services;
 using ServerManager.Domain.Entities;
@@ -30,6 +34,7 @@ public class DokployServiceTests
     private readonly Server _server;
     private readonly IServerRepository _serverRepository = Substitute.For<IServerRepository>();
     private readonly IServerConnectionProvider _connectionProvider = Substitute.For<IServerConnectionProvider>();
+    private readonly IResourceUsageInspector _inspector = Substitute.For<IResourceUsageInspector>();
     private readonly IDokployRepository _repository = Substitute.For<IDokployRepository>();
     private readonly IDokployProvider _provider = Substitute.For<IDokployProvider>();
     private readonly IDokployApiClient _apiClient = Substitute.For<IDokployApiClient>();
@@ -56,6 +61,8 @@ public class DokployServiceTests
         _service = new DokployService(
             _serverRepository,
             _connectionProvider,
+            new MemoryCache(new MemoryCacheOptions()),
+            _inspector,
             _repository,
             _provider,
             _apiClient,
@@ -288,11 +295,146 @@ public class DokployServiceTests
     }
 
     [Fact]
+    public async Task Settings_can_be_read_without_a_remote_connection()
+    {
+        _repository.GetByServerIdAsync(_serverId, Ct).Returns(new DokployInstance
+        {
+            ServerId = _serverId, BaseUrl = BaseUrl, EncryptedApiKey = "encrypted"
+        });
+        var saved = await _service.GetSavedInstanceAsync(_serverId, Ct);
+
+        Assert.NotNull(saved);
+        Assert.Equal(BaseUrl, saved.BaseUrl);
+        Assert.Equal(3000, saved.Port);
+        Assert.True(saved.HasApiKey);
+        await _connectionProvider.DidNotReceiveWithAnyArgs().GetAsync(default, Ct);
+    }
+
+    [Fact]
+    public async Task Blank_key_preserves_the_saved_key_for_the_same_address()
+    {
+        var instance = new DokployInstance { ServerId = _serverId, BaseUrl = BaseUrl, EncryptedApiKey = "saved" };
+        _repository.GetByServerIdAsync(_serverId, Ct).Returns(instance);
+
+        var result = await _service.SaveSettingsAsync(_serverId, new DokploySettingsDto { BaseUrl = BaseUrl + "/", ApiKey = " " }, Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("saved", instance.EncryptedApiKey);
+        Assert.Equal(BaseUrl, instance.BaseUrl);
+    }
+
+    [Fact]
+    public async Task A_saved_key_is_not_reused_at_a_different_address()
+    {
+        var instance = new DokployInstance { ServerId = _serverId, BaseUrl = BaseUrl, EncryptedApiKey = "saved" };
+        _repository.GetByServerIdAsync(_serverId, Ct).Returns(instance);
+
+        var result = await _service.SaveSettingsAsync(_serverId, new DokploySettingsDto { BaseUrl = "https://panel.example.com" }, Ct);
+
+        Assert.Equal(ServiceErrorType.Validation, result.ErrorType);
+        Assert.Contains(result.Errors, error => error.PropertyName == nameof(DokploySettingsDto.ApiKey));
+        Assert.Equal(BaseUrl, instance.BaseUrl);
+        Assert.Equal("saved", instance.EncryptedApiKey);
+        await _repository.DidNotReceiveWithAnyArgs().SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Changing_the_address_resets_old_health_data_and_accepts_a_verified_key()
+    {
+        const string address = "https://panel.example.com:3443";
+        var instance = new DokployInstance
+        {
+            ServerId = _serverId, BaseUrl = BaseUrl, EncryptedApiKey = "old", Version = "old",
+            Status = DokployStatus.Running, LastHealthCheckAt = DateTime.UtcNow, LastResponseTimeMs = 25
+        };
+        _repository.GetByServerIdAsync(_serverId, Ct).Returns(instance);
+        _apiClient.GetVersionAsync(address, "new-key", Ct).Returns(ServiceResult<string>.Success("v0.25.3"));
+
+        var result = await _service.SaveSettingsAsync(_serverId, new DokploySettingsDto { BaseUrl = address, ApiKey = "new-key" }, Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(address, instance.BaseUrl);
+        Assert.Equal(_protector.Protect("new-key"), instance.EncryptedApiKey);
+        Assert.Equal(DokployStatus.Unknown, instance.Status);
+        Assert.Null(instance.LastHealthCheckAt);
+        Assert.Null(instance.LastResponseTimeMs);
+        Assert.Null(instance.Version);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Keeps_project_list_when_ssh_unavailable_or_docker_permission_missing(bool canViewDocker)
+    {
+        _repository.GetByServerIdAsync(_serverId, Ct).Returns(new DokployInstance
+        {
+            ServerId = _serverId, BaseUrl = BaseUrl, EncryptedApiKey = _protector.Protect("key")
+        });
+        _apiClient.GetProjectsAsync(BaseUrl, "key", Ct).Returns(ServiceResult<IReadOnlyList<DokployProjectDto>>.Success(
+            [new DokployProjectDto { Workloads = [new DokployWorkloadDto { Name = "api", Kind = "applications" }] }]));
+        _connectionProvider.GetAsync(_serverId, Ct).Returns(ServiceResult<ServerConnection>.Failure("SSH"));
+
+        var result = await _service.GetProjectsAsync(_serverId, canViewDocker, Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(Assert.Single(result.Data!.Projects).MemoryBytes);
+        Assert.Contains(canViewDocker ? "SSH" : "izni", result.Data.MemoryNotice);
+        await _connectionProvider.Received(canViewDocker ? 1 : 0).GetAsync(_serverId, Ct);
+        await _inspector.DidNotReceiveWithAnyArgs().GetContainerUsageAsync(default!, Ct);
+    }
+
+    [Fact]
+    public async Task Monitoring_only_queries_listed_apps_and_reuses_names_but_not_metrics()
+    {
+        _repository.GetByServerIdAsync(_serverId, Ct).Returns(new DokployInstance
+        {
+            ServerId = _serverId, BaseUrl = BaseUrl, EncryptedApiKey = _protector.Protect("key")
+        });
+        var app = new DokployWorkloadDto { Name = "Web", Kind = "applications", AppName = "web-abc" };
+        _apiClient.GetProjectsAsync(BaseUrl, "key", Ct).Returns(ServiceResult<IReadOnlyList<DokployProjectDto>>.Success(
+            [new DokployProjectDto { Workloads = [app] }]));
+        _apiClient.GetMonitoringAsync(BaseUrl, "key", "web-abc", Ct)
+            .Returns(ServiceResult<DokployMonitoringDto>.Success(new([], [new(new DateTimeOffset(2026, 10, 3, 12, 0, 0, TimeSpan.Zero), 12, 100)], [], [])));
+
+        Assert.Equal(ServiceErrorType.NotFound, (await _service.GetMonitoringAsync(_serverId, "other", Ct)).ErrorType);
+        Assert.True((await _service.GetMonitoringAsync(_serverId, "web-abc", Ct)).IsSuccess);
+        Assert.True((await _service.GetMonitoringAsync(_serverId, "web-abc", Ct)).IsSuccess);
+        await _apiClient.Received(1).GetProjectsAsync(BaseUrl, "key", Ct);
+        await _apiClient.DidNotReceive().GetMonitoringAsync(BaseUrl, "key", "other", Ct);
+        await _apiClient.Received(2).GetMonitoringAsync(BaseUrl, "key", "web-abc", Ct);
+    }
+
+    [Fact]
+    public async Task Stale_monitoring_uses_only_current_matching_containers()
+    {
+        _repository.GetByServerIdAsync(_serverId, Ct).Returns(new DokployInstance
+        {
+            ServerId = _serverId, BaseUrl = BaseUrl, EncryptedApiKey = _protector.Protect("key")
+        });
+        var app = new DokployWorkloadDto { Name = "Web", Kind = "applications", AppName = "web-abc" };
+        _apiClient.GetProjectsAsync(BaseUrl, "key", Ct).Returns(ServiceResult<IReadOnlyList<DokployProjectDto>>.Success(
+            [new DokployProjectDto { Workloads = [app] }]));
+        _apiClient.GetMonitoringAsync(BaseUrl, "key", "web-abc", Ct)
+            .Returns(ServiceResult<DokployMonitoringDto>.Success(new([], [new(DateTimeOffset.UnixEpoch, 4, 100)], [], [])));
+        _inspector.GetContainerUsageAsync(_context, Ct).Returns(ServiceResult<IReadOnlyList<ContainerUsageFact>>.Success([
+            new(new DockerContainerStatsDto { Name = "web-abc.1.x", MemoryUsageBytes = 24, MemoryLimitBytes = 120 }, new Dictionary<string, string>()),
+            new(new DockerContainerStatsDto { Name = "web-other", MemoryUsageBytes = 12 }, new Dictionary<string, string>())
+        ]));
+        _repository.GetRecentMetricsAsync(_serverId, Arg.Any<string[]>(), Arg.Any<DateTime>(), Ct).Returns([]);
+
+        var result = await _service.GetMonitoringAsync(_serverId, "web-abc", Ct);
+
+        Assert.True(result.Data!.FromDocker);
+        Assert.Equal(24, Assert.Single(result.Data.Memory).Value);
+        Assert.Equal(120, result.Data.Memory[0].Secondary);
+    }
+
+    [Fact]
     public async Task Projects_require_api_key()
     {
         _repository.GetByServerIdAsync(_serverId, Arg.Any<CancellationToken>()).Returns(new DokployInstance { ServerId = _serverId, BaseUrl = BaseUrl });
 
-        var result = await _service.GetProjectsAsync(_serverId, Ct);
+        var result = await _service.GetProjectsAsync(_serverId, true, Ct);
 
         Assert.Equal(ServiceErrorType.Validation, result.ErrorType);
         await _apiClient.DidNotReceiveWithAnyArgs().GetProjectsAsync(default!, default!, Ct);

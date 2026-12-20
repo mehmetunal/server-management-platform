@@ -5,8 +5,8 @@
     ViewData["Page"] = "login";
 }
 <div class="login-card">
-    <h2 class="login-title">Oturum aç</h2>
-    <p class="login-lead">Devam etmek için hesabınızla giriş yapın.</p>
+    <h1 class="login-title">Oturum aç</h1>
+    <p class="login-lead">Yönetim paneline erişmek için giriş yapın.</p>
 
     <form asp-action="Login" method="post" class="login-form" data-login-form novalidate>
         <p class="alert-error" data-form-error hidden></p>
@@ -14,13 +14,22 @@
 
         <div>
             <label asp-for="Email" class="form-label login-label">E-posta</label>
-            <input asp-for="Email" type="email" class="form-control" autocomplete="username" autofocus placeholder="ornek@firma.com" />
+            <div class="login-input">
+                @Icons.Render("mail")
+                <input asp-for="Email" type="email" class="form-control" autocomplete="username" placeholder="ornek@firma.com" />
+            </div>
             <span asp-validation-for="Email" class="field-validation-error"></span>
         </div>
 
         <div>
             <label asp-for="Password" class="form-label login-label">Parola</label>
-            <input asp-for="Password" type="password" class="form-control" autocomplete="current-password" />
+            <div class="login-input">
+                @Icons.Render("lock")
+                <input asp-for="Password" type="password" class="form-control" autocomplete="current-password" placeholder="Parolanızı girin" />
+                <button type="button" class="login-reveal" aria-label="Parolayı göster" aria-pressed="false" data-reveal-password>
+                    @Icons.Render("eye")
+                </button>
+            </div>
             <span asp-validation-for="Password" class="field-validation-error"></span>
         </div>
 
@@ -31,8 +40,8 @@
 
         <button type="submit" class="btn-primary w-full" title="E-posta ve parolanızla panele giriş yapın">
             <span class="spinner" data-spinner hidden></span>
-            Giriş yap
+            Giriş yap @Icons.Render("arrow-right")
         </button>
     </form>
 </div>
-<p class="login-footnote">Tüm giriş denemeleri audit log'a kaydedilir.</p>
+<p class="login-footnote">@Icons.Render("shield", "h-4 w-4") Giriş denemeleri güvenlik için kaydedilir.</p>
