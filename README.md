@@ -3,6 +3,22 @@
 
 > Bu proje; birden fazla Linux sunucunun tek bir web panelinden güvenli şekilde tanımlanmasını, izlenmesini ve yönetilmesini amaçlayan profesyonel bir Server Management Platform'dur.
 
+## Masaüstü uygulamasını indir
+
+**Sürüm 1.0.1** · .NET ve SQLite pakete dahildir. SQL Server veya Docker kurmadan başlayabilirsiniz.
+
+| İşletim sistemi | İndir | Kurulum |
+| --- | --- | --- |
+| Windows 64 bit (x64) | [EXE indir](https://github.com/mehmetunal/server-management-platform/releases/download/desktop-v1.0.1/Mag-Server-Manager-1.0.1-win-x64.exe) · 171 MiB | Kurulum sihirbazını çalıştırın. |
+| macOS · Apple Silicon (M serisi) | [DMG indir](https://github.com/mehmetunal/server-management-platform/releases/download/desktop-v1.0.1/Mag-Server-Manager-1.0.1-mac-arm64.dmg) · 179 MiB | Uygulamayı Uygulamalar klasörüne sürükleyin. |
+| macOS · Intel | [DMG indir](https://github.com/mehmetunal/server-management-platform/releases/download/desktop-v1.0.1/Mag-Server-Manager-1.0.1-mac-x64.dmg) · 189 MiB | Uygulamayı Uygulamalar klasörüne sürükleyin. |
+| Ubuntu / Debian 64 bit (x64) | [DEB indir](https://github.com/mehmetunal/server-management-platform/releases/download/desktop-v1.0.1/Mag-Server-Manager-1.0.1-linux-amd64.deb) · 160 MiB | Eksik bağımlılıkların kurulması için paket yöneticisiyle açın. |
+| Diğer Linux masaüstleri (x64) | [AppImage indir](https://github.com/mehmetunal/server-management-platform/releases/download/desktop-v1.0.1/Mag-Server-Manager-1.0.1-linux-x86_64.AppImage) · 180 MiB | Çalıştırma izni verip dosyayı açın. |
+
+İlk açılışta kendi **SuperAdmin** hesabınızı oluşturun. Veriler bu bilgisayarda saklanır. Web panelindeki kayıtlar otomatik aktarılmaz.
+
+[Kurulum ve yedekleme kılavuzu](docs/masaustu.md) · [Sürüm notları](https://github.com/mehmetunal/server-management-platform/releases/tag/desktop-v1.0.1) · [SHA-256 doğrulama dosyası](https://github.com/mehmetunal/server-management-platform/releases/download/desktop-v1.0.1/SHA256SUMS-1.0.1.txt)
+
 ## Dokümanlar
 
 | Doküman | Kim için | Ne anlatır |
