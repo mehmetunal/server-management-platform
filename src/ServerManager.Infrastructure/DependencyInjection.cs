@@ -53,12 +53,17 @@ namespace ServerManager.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool desktop = false)
     {
         var connectionString = GetConnectionString(configuration);
 
         services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure(3)));
+        {
+            if (desktop)
+                options.UseSqlite(connectionString);
+            else
+                options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure(3));
+        });
 
         services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
             {
@@ -88,12 +93,22 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddSingleton<LoginAttemptThrottle>();
 
-        services.AddFluentMigratorCore()
-            .ConfigureRunner(rb => rb
-                .AddSqlServer()
-                .WithGlobalConnectionString(connectionString)
-                .ScanIn(typeof(DependencyInjection).Assembly).For.Migrations())
-            .AddLogging(lb => lb.AddFluentMigratorConsole());
+        if (desktop)
+        {
+            services.AddSingleton<IPluginMigrator, DesktopPluginMigrator>();
+        }
+        else
+        {
+            services.AddFluentMigratorCore()
+                .ConfigureRunner(rb => rb
+                    .AddSqlServer()
+                    .WithGlobalConnectionString(connectionString)
+                    .ScanIn(typeof(DependencyInjection).Assembly).For.Migrations())
+                .AddLogging(lb => lb.AddFluentMigratorConsole());
+
+            services.AddSingleton<IPluginMigrator>(provider =>
+                new FluentPluginMigrator(connectionString, provider.GetRequiredService<ILoggerFactory>()));
+        }
 
         services.AddOptions<SecurityOptions>()
             .Bind(configuration.GetSection(SecurityOptions.SectionName))
@@ -138,8 +153,6 @@ public static class DependencyInjection
         services.AddSingleton<IServerCleanupInspector, SshServerCleanupInspector>();
         services.AddSingleton<IResourceUsageInspector, SshResourceUsageInspector>();
         services.AddSingleton<IResourceHistoryInspector, SshResourceHistoryInspector>();
-        services.AddSingleton<IPluginMigrator>(provider =>
-            new FluentPluginMigrator(connectionString, provider.GetRequiredService<ILoggerFactory>()));
 
         services.AddScoped<IServerRepository, ServerRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
@@ -188,19 +201,28 @@ public static class DependencyInjection
             .GetRequiredService<ILoggerFactory>()
             .CreateLogger("DatabaseInitialization");
 
-        if (configuration.GetValue("Database:AutoCreate", false))
-            await DatabaseBootstrapper.EnsureDatabaseExistsAsync(GetConnectionString(configuration), logger);
-
-        var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
-        try
+        var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
+        if (database.IsSqlite())
         {
-            runner.MigrateUp();
-            logger.LogInformation("FluentMigrator MigrateUp tamamlandı.");
+            // SQLite şeması, paketle birlikte gelen eklentilerin EF yapılandırmalarını da içerir.
+            await database.EnsureCreatedAsync();
         }
-        catch (Exception ex)
+        else
         {
-            logger.LogError(ex, "FluentMigrator hatası");
-            throw;
+            if (configuration.GetValue("Database:AutoCreate", false))
+                await DatabaseBootstrapper.EnsureDatabaseExistsAsync(GetConnectionString(configuration), logger);
+
+            var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
+            try
+            {
+                runner.MigrateUp();
+                logger.LogInformation("FluentMigrator MigrateUp tamamlandı.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "FluentMigrator hatası");
+                throw;
+            }
         }
 
         var seeder = scope.ServiceProvider.GetRequiredService<IdentitySeeder>();

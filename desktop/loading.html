@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>Mag Server Manager</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #0a0a0a; color: #f5f5f5; font: 16px system-ui; overflow: hidden; }
+  main { display: grid; justify-items: center; align-content: center; height: 100vh; }
+  h1 { font-size: 25px; letter-spacing: -.6px; margin: 12px 0 8px; }
+  p { color: #adbed3; margin: 0 0 20px; }
+  progress { accent-color: #508bff; width: 180px; height: 5px; }
+  nav, #tabs, .tab, button { display: flex; align-items: center; }
+  nav { height: 42px; background: #101011; border-bottom: 1px solid #29292c; padding: 0 8px; gap: 2px; user-select: none; }
+  button { flex: none; justify-content: center; padding: 0; border: none; border-radius: 6px; width: 28px; height: 28px; background: none; color: #ccc; cursor: pointer; }
+  button:hover:enabled { color: white; background: #333336; }
+  button:focus-visible { outline: 2px solid #80aeff; outline-offset: -2px; }
+  button:disabled { color: #575759; cursor: default; }
+  svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #tabs { overflow-x: auto; scrollbar-width: none; gap: 4px; margin: 0 4px 0 10px; }
+  .tab { flex: 0 0 auto; width: 215px; height: 32px; border-radius: 7px; padding-right: 5px; }
+  .tab:hover { background: #202022; }
+  .active { background: #2c2c30; box-shadow: inset 0 0 0 1px #ffffff12; }
+  .select { flex: 1; min-width: 0; padding: 0 8px 0 11px; justify-content: flex-start; gap: 9px; height: 100%; font: 500 13px system-ui; }
+  .active .select { color: white; }
+  .select:hover:enabled { background: none; }
+  .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .close { height: 22px; width: 22px; }
+  .close:hover:enabled { background: #ffffff20; }
+  .close svg { width: 13px; height: 13px; }
+  .select svg { flex-shrink: 0; color: #e5b56a; }
+  .tab:not(.external) .select svg, .external img { display: none; }
+</style>
+<main>
+  <img src="icon.png" alt="" width="76" height="76">
+  <h1>Mag Server Manager</h1>
+  <p>Yerel panel hazırlanıyor…</p>
+  <progress aria-label="Başlatılıyor"></progress>
+</main>
+<nav hidden aria-label="Sekmeler ve gezinme">
+  <button data-command="back" title="Geri" aria-label="Geri"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>
+  <button data-command="forward" title="İleri" aria-label="İleri"><svg viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg></button>
+  <button data-command="reload" title="Yenile" aria-label="Yenile"><svg viewBox="0 0 20 20"><path d="M17 9a7 7 0 1 0-1.2 5M17 4v5h-5"/></svg></button>
+  <div id="tabs" role="tablist" aria-label="Açık sayfalar"></div>
+  <button data-command="new" title="Yeni sekme" aria-label="Yeni sekme"><svg viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button>
+</nav>
+<template>
+  <div class="tab">
+    <button class="select" role="tab"><img src="icon.png" width="16" height="16" alt=""><svg viewBox="0 0 20 20" aria-label="Dış site"><circle cx="10" cy="10" r="8"/><ellipse cx="10" cy="10" rx="3.5" ry="8"/><path d="M2 10h16"/></svg><span class="label"></span></button>
+    <button class="close" title="Sekmeyi kapat"><svg viewBox="0 0 16 16"><path d="M3 3l10 10m0-10L3 13"/></svg></button>
+  </div>
+</template>
+</html>

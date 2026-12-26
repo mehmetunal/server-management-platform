@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ServerManager.Application.DTOs.Monitoring;
@@ -35,6 +36,16 @@ public class ServerMetricRepository : IServerMetricRepository
     public async Task UpsertSnapshotAsync(Guid serverId, SystemMetricsSnapshot snapshot, DateTime collectedAt, CancellationToken cancellationToken = default)
     {
         var json = JsonSerializer.Serialize(snapshot, SnapshotJsonOptions);
+        if (_context.Database.IsSqlite())
+        {
+            await _context.Database.ExecuteSqlAsync($"""
+                INSERT INTO ServerMetricSnapshots (ServerId, CollectedAt, SnapshotJson)
+                VALUES ({serverId}, {collectedAt}, {json})
+                ON CONFLICT(ServerId) DO UPDATE SET CollectedAt = excluded.CollectedAt, SnapshotJson = excluded.SnapshotJson;
+                """, cancellationToken);
+            return;
+        }
+
         const string sql = """
             MERGE ServerMetricSnapshots WITH (HOLDLOCK) AS target
             USING (SELECT @serverId AS ServerId) AS source ON target.ServerId = source.ServerId
@@ -150,6 +161,21 @@ public class ServerMetricRepository : IServerMetricRepository
 
     public Task<int> AggregateHourlyAsync(DateTime beforeUtc, CancellationToken cancellationToken = default)
     {
+        if (_context.Database.IsSqlite())
+            return _context.Database.ExecuteSqlAsync($"""
+                INSERT INTO ServerMetricsHourly
+                    (ServerId, HourStart, SampleCount, CpuUsagePercentAvg, CpuUsagePercentMax,
+                     MemoryUsagePercentAvg, MemoryUsagePercentMax, DiskUsagePercentAvg, DiskUsagePercentMax,
+                     NetworkRxBytesPerSecondAvg, NetworkTxBytesPerSecondAvg, LoadAverage1Avg)
+                SELECT ServerId, strftime('%Y-%m-%d %H:00:00', CollectedAt), COUNT(*),
+                       AVG(CpuUsagePercent), MAX(CpuUsagePercent), AVG(MemoryUsagePercent), MAX(MemoryUsagePercent),
+                       AVG(DiskUsagePercent), MAX(DiskUsagePercent), AVG(NetworkRxBytesPerSecond),
+                       AVG(NetworkTxBytesPerSecond), AVG(LoadAverage1)
+                FROM ServerMetrics WHERE CollectedAt < {beforeUtc}
+                GROUP BY 1, 2
+                ON CONFLICT(ServerId, HourStart) DO NOTHING;
+                """, cancellationToken);
+
         const string sql = $"""
             INSERT INTO ServerMetricsHourly
                 (ServerId, HourStart, SampleCount,
@@ -191,7 +217,10 @@ public class ServerMetricRepository : IServerMetricRepository
         string rxColumn, string txColumn, string loadColumn,
         Guid? serverId, DateTime fromUtc, int bucketSeconds, CancellationToken cancellationToken)
     {
-        var bucketExpression = $"DATEADD(SECOND, (DATEDIFF(SECOND, {BucketEpoch}, m.{timeColumn}) / @bucket) * @bucket, {BucketEpoch})";
+        var sqlite = _context.Database.IsSqlite();
+        var bucketExpression = sqlite
+            ? $"datetime(unixepoch(m.{timeColumn}) / @bucket * @bucket, 'unixepoch')"
+            : $"DATEADD(SECOND, (DATEDIFF(SECOND, {BucketEpoch}, m.{timeColumn}) / @bucket) * @bucket, {BucketEpoch})";
         var serverFilter = serverId.HasValue ? "AND m.ServerId = @serverId" : string.Empty;
 
         // Önce sunucu bazında ortalama alınır; filo grafiğinde ağ trafiği sunucular arasında toplanır.
@@ -212,16 +241,18 @@ public class ServerMetricRepository : IServerMetricRepository
             ORDER BY Bucket
             """;
 
-        var parameters = new List<SqlParameter>
-        {
-            new("@bucket", SqlDbType.Int) { Value = Math.Max(1, bucketSeconds) },
-            new("@from", SqlDbType.DateTime2) { Value = fromUtc }
-        };
+        var bucket = Math.Max(1, bucketSeconds);
+        List<object> parameters = sqlite
+            ? [new SqliteParameter("@bucket", bucket), new SqliteParameter("@from", fromUtc)]
+            : [new SqlParameter("@bucket", SqlDbType.Int) { Value = bucket },
+               new SqlParameter("@from", SqlDbType.DateTime2) { Value = fromUtc }];
         if (serverId.HasValue)
-            parameters.Add(new SqlParameter("@serverId", SqlDbType.UniqueIdentifier) { Value = serverId.Value });
+            parameters.Add(sqlite
+                ? new SqliteParameter("@serverId", serverId.Value)
+                : new SqlParameter("@serverId", SqlDbType.UniqueIdentifier) { Value = serverId.Value });
 
         return await _context.Database
-            .SqlQueryRaw<MetricPointDto>(sql, parameters.ToArray<object>())
+            .SqlQueryRaw<MetricPointDto>(sql, parameters.ToArray())
             .ToListAsync(cancellationToken);
     }
 }

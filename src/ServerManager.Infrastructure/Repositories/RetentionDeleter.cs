@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using ServerManager.Application.Monitoring;
 
@@ -26,6 +27,9 @@ internal static class RetentionDeleter
         var mapping = RetentionAllowList.Resolve(target);
         var keep = Math.Max(1, keepLatestPerPartition);
         var database = context.Database;
+        if (database.IsSqlite())
+            return await DeleteSqliteAsync(context, mapping, cutoffUtc, keep, cancellationToken);
+
         var previousTimeout = database.GetCommandTimeout();
 
         // Geçici tablo oturuma bağlıdır; tüm komutlar aynı bağlantıda çalışmalı.
@@ -169,6 +173,54 @@ internal static class RetentionDeleter
             var deleted = deletedParameter.Value is int value ? value : 0;
             total += deleted;
             if (deleted < HeavyBatchSize)
+                return total;
+        }
+    }
+
+    private static async Task<int> DeleteSqliteAsync(
+        DbContext context, RetentionMapping mapping, DateTime cutoff, int keep, CancellationToken ct)
+    {
+        // Tablo ve sütun adları yalnızca RetentionAllowList'ten gelir. Diğer değerler parametredir.
+        var trim = mapping.Mode == RetentionMode.TrimLog;
+        var batch = mapping.Mode == RetentionMode.DeleteRows ? DeleteBatchSize : HeavyBatchSize;
+        var protect = mapping.PartitionColumn is null ? "" : $"""
+            AND t.Id NOT IN (
+                SELECT Id FROM (
+                    SELECT Id, ROW_NUMBER() OVER (
+                        PARTITION BY {mapping.PartitionColumn} ORDER BY {mapping.TimeColumn} DESC, Id DESC
+                    ) AS rn FROM {mapping.Table}
+                ) WHERE rn <= @keep
+            )
+            """;
+        var size = trim ? $"AND length(t.{mapping.LogColumn}) > length(@marker)" : "";
+        var ids = $"""
+            SELECT t.Id FROM {mapping.Table} t
+            WHERE t.{mapping.TimeColumn} < @cutoff{Filter(mapping)}
+            {size} {protect} ORDER BY t.Id LIMIT @batch
+            """;
+        var command = trim
+            ? $"UPDATE {mapping.Table} SET {mapping.LogColumn} = @marker WHERE Id IN ({ids})"
+            : $"DELETE FROM {mapping.Table} WHERE Id IN ({ids})";
+        var total = 0;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            object[] parameters =
+            [
+                new SqliteParameter("@cutoff", cutoff), new SqliteParameter("@batch", batch),
+                new SqliteParameter("@keep", keep), new SqliteParameter("@marker", RetentionOptions.TrimmedLogMarker)
+            ];
+            await using var transaction = await context.Database.BeginTransactionAsync(ct);
+            if (mapping.Mode == RetentionMode.DeleteWithChildren)
+            {
+                var children = $"DELETE FROM {mapping.ChildTable} WHERE {mapping.ChildForeignKey} IN ({ids})";
+                await context.Database.ExecuteSqlRawAsync(children, parameters, ct);
+            }
+
+            var count = await context.Database.ExecuteSqlRawAsync(command, parameters, ct);
+            await transaction.CommitAsync(ct);
+            total += count;
+            if (count < batch)
                 return total;
         }
     }

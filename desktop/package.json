@@ -1,0 +1,26 @@
+{
+  "name": "mag-server-manager",
+  "productName": "Mag Server Manager",
+  "version": "1.0.1",
+  "private": true,
+  "description": "Sunucu yönetimi, izleme ve yedekleme paneli",
+  "author": "Mag Server Manager",
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "node build.cjs start",
+    "dist": "node build.cjs dist",
+    "test": "node build.cjs test",
+    "test:tabs": "electron tabs.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "minimatch@>=7": "11.0.27",
+    "semver@>=7": "7.8.6",
+    "tar": "8.2.1"
+  },
+  "homepage": "https://github.com/mehmetunal/server-management-platform"
+}

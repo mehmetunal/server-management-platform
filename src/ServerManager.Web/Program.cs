@@ -15,6 +15,7 @@ using ServerManager.Application.Interfaces.Monitoring;
 using ServerManager.Application.Interfaces.Security;
 using ServerManager.Infrastructure;
 using ServerManager.Infrastructure.Persistence;
+using ServerManager.Web;
 using ServerManager.Web.Api;
 using ServerManager.Web.BackgroundJobs;
 using ServerManager.Web.Backups;
@@ -38,7 +39,15 @@ Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger()
 
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
+    var desktop = args is ["--desktop"];
+    var builder = desktop
+        ? WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ContentRootPath = AppContext.BaseDirectory,
+            EnvironmentName = Environments.Production
+        })
+        : WebApplication.CreateBuilder(args);
+    var desktopHost = desktop ? DesktopHost.Configure(builder) : null;
 
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
@@ -46,7 +55,7 @@ try
         .Enrich.FromLogContext());
 
     builder.Services.AddApplication();
-    builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddInfrastructure(builder.Configuration, desktop);
 
     builder.Services.Configure<TwoFactorOptions>(builder.Configuration.GetSection(TwoFactorOptions.SectionName));
     builder.Services.AddHttpContextAccessor();
@@ -94,7 +103,7 @@ try
     });
 
     var authCookieOptions = builder.Configuration.GetSection(AuthCookieOptions.SectionName).Get<AuthCookieOptions>() ?? new AuthCookieOptions();
-    var cookieSecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    var cookieSecurePolicy = desktop || builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 
     builder.Services.ConfigureApplicationCookie(options =>
     {
@@ -181,6 +190,7 @@ try
 
     var app = builder.Build();
 
+    desktopHost?.Protect(app);
     await app.Services.InitializeDatabaseAsync(app.Configuration);
 
     if (app.Configuration.GetValue("Proxy:TrustForwardedHeaders", false))
@@ -197,7 +207,8 @@ try
     if (!app.Environment.IsDevelopment())
     {
         app.UseExceptionHandler("/Error");
-        app.UseHsts();
+        if (!desktop)
+            app.UseHsts();
     }
 
     app.UseMiddleware<GlobalExceptionMiddleware>();
@@ -205,7 +216,8 @@ try
     app.UseStatusCodePagesWithReExecute("/Error/{0}");
     app.UseApiV1StatusCodes();
     app.UseSerilogRequestLogging();
-    app.UseHttpsRedirection();
+    if (!desktop)
+        app.UseHttpsRedirection();
     app.UseStaticFiles();
     app.UseRouting();
     app.UseRateLimiter();
@@ -230,7 +242,10 @@ try
     app.MapHub<ServiceHub>(ServiceHub.Path, options => options.CloseOnAuthenticationExpiration = true);
     app.MapPluginEndpoints();
 
-    await app.RunAsync();
+    if (desktop)
+        await DesktopHost.RunAsync(app);
+    else
+        await app.RunAsync();
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {

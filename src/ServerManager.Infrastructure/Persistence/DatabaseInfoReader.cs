@@ -20,6 +20,9 @@ public sealed class DatabaseInfoReader : IDatabaseInfoReader
             if (!await _context.Database.CanConnectAsync(cancellationToken))
                 return new DatabaseStatusDto(false, null, "Veritabanına bağlanılamadı.");
 
+            if (_context.Database.IsSqlite())
+                return new DatabaseStatusDto(true, null, null);
+
             var version = await _context.Database
                 .SqlQueryRaw<long?>("SELECT CAST(MAX([Version]) AS bigint) AS [Value] FROM [VersionInfo]")
                 .FirstOrDefaultAsync(cancellationToken);

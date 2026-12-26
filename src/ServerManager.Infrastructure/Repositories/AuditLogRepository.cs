@@ -200,6 +200,10 @@ public class AuditLogRepository : Repository<AuditLog>, IAuditLogRepository
 
     private async Task AcquireChainLockAsync(CancellationToken cancellationToken)
     {
+        // SQLite'ın varsayılan BEGIN IMMEDIATE işlemi zaten tek yazara izin verir.
+        if (_context.Database.IsSqlite())
+            return;
+
         var result = new SqlParameter("@result", SqlDbType.Int) { Direction = ParameterDirection.Output };
         await _context.Database.ExecuteSqlRawAsync(
             "EXEC @result = sp_getapplock @Resource = N'ServerManager.AuditChain', @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 15000;",

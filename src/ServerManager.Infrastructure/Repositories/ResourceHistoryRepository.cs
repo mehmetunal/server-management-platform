@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using ServerManager.Application.Interfaces.Repositories;
 using ServerManager.Application.ResourceUsage;
@@ -44,6 +45,18 @@ public class ResourceHistoryRepository : IResourceHistoryRepository
 
     public Task<int> AggregateHourlyAsync(DateTime beforeUtc, CancellationToken cancellationToken = default)
     {
+        if (_context.Database.IsSqlite())
+            return _context.Database.ExecuteSqlAsync($"""
+                INSERT INTO ContainerMetricsHourly
+                    (ServerId, ContainerName, HourStart, SampleCount,
+                     CpuPercentAvg, CpuPercentMax, MemoryUsageBytesAvg, MemoryUsageBytesMax, RestartCountMax)
+                SELECT ServerId, ContainerName, strftime('%Y-%m-%d %H:00:00', CollectedAt), COUNT(*),
+                       AVG(CpuPercent), MAX(CpuPercent), AVG(MemoryUsageBytes), MAX(MemoryUsageBytes), MAX(RestartCount)
+                FROM ContainerMetricSamples WHERE CollectedAt < {beforeUtc} AND CollectedAt >= {beforeUtc - AggregateLookback}
+                GROUP BY 1, 2, 3
+                ON CONFLICT(ServerId, HourStart, ContainerName) DO NOTHING;
+                """, cancellationToken);
+
         const string sql = $"""
             INSERT INTO ContainerMetricsHourly
                 (ServerId, ContainerName, HourStart, SampleCount,
@@ -73,6 +86,14 @@ public class ResourceHistoryRepository : IResourceHistoryRepository
               SELECT m.HourStart AS Bucket, m.ContainerName, m.CpuPercentAvg AS CpuPercent, m.MemoryUsageBytesAvg AS MemoryBytes
               FROM ContainerMetricsHourly m
               WHERE m.ServerId = @serverId AND m.HourStart >= @from AND m.HourStart <= @to
+              """
+            : _context.Database.IsSqlite()
+            ? """
+              SELECT datetime(unixepoch(CollectedAt) / @bucket * @bucket, 'unixepoch') AS Bucket,
+                     ContainerName, AVG(CpuPercent) AS CpuPercent, AVG(MemoryUsageBytes) AS MemoryBytes
+              FROM ContainerMetricSamples
+              WHERE ServerId = @serverId AND CollectedAt >= @from AND CollectedAt <= @to
+              GROUP BY Bucket, ContainerName
               """
             : $"""
               SELECT b.Bucket, m.ContainerName, AVG(m.CpuPercent) AS CpuPercent, AVG(CAST(m.MemoryUsageBytes AS float)) AS MemoryBytes
@@ -177,6 +198,14 @@ public class ResourceHistoryRepository : IResourceHistoryRepository
 
     public Task UpsertReclaimableAsync(ServerReclaimableSpace value, CancellationToken cancellationToken = default)
     {
+        if (_context.Database.IsSqlite())
+            return _context.Database.ExecuteSqlAsync($"""
+                INSERT INTO ServerReclaimableSpace (ServerId, ScannedAt, ReclaimableBytes, SafeReclaimableBytes)
+                VALUES ({value.ServerId}, {value.ScannedAt}, {value.ReclaimableBytes}, {value.SafeReclaimableBytes})
+                ON CONFLICT(ServerId) DO UPDATE SET ScannedAt = excluded.ScannedAt,
+                    ReclaimableBytes = excluded.ReclaimableBytes, SafeReclaimableBytes = excluded.SafeReclaimableBytes;
+                """, cancellationToken);
+
         const string sql = """
             MERGE ServerReclaimableSpace WITH (HOLDLOCK) AS target
             USING (SELECT @serverId AS ServerId) AS source ON target.ServerId = source.ServerId
@@ -209,7 +238,14 @@ public class ResourceHistoryRepository : IResourceHistoryRepository
             .AsNoTracking()
             .Where(s => s.MonitoringEnabled && s.HostKeyFingerprint != null && s.Status != ServerStatus.Offline);
 
-    private static object[] RangeParameters(Guid serverId, DateTime fromUtc, DateTime toUtc, int bucket) =>
+    private object[] RangeParameters(Guid serverId, DateTime fromUtc, DateTime toUtc, int bucket) =>
+        _context.Database.IsSqlite() ?
+    [
+        new SqliteParameter("@serverId", serverId),
+        new SqliteParameter("@from", fromUtc),
+        new SqliteParameter("@to", toUtc),
+        new SqliteParameter("@bucket", Math.Max(1, bucket))
+    ] :
     [
         new SqlParameter("@serverId", SqlDbType.UniqueIdentifier) { Value = serverId },
         new SqlParameter("@from", SqlDbType.DateTime2) { Value = fromUtc },

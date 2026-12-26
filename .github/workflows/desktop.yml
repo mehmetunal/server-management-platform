@@ -1,0 +1,60 @@
+name: Masaüstü paketleri
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            rid: osx-arm64
+          - runner: macos-latest
+            rid: osx-x64
+          - runner: windows-latest
+            rid: win-x64
+          - runner: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: npm ci
+      - name: Yerel sunucu ve ilk kurulum testi
+        run: npm test
+      - name: Masaüstü sekmelerini sınama
+        if: matrix.rid == 'osx-arm64'
+        run: npm run test:tabs
+      - name: Kurulum paketlerini oluştur
+        run: npm run dist -- ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Mag-Server-Manager-${{ matrix.rid }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.exe
+            desktop/dist/*.deb
+            desktop/dist/*.rpm
+            desktop/dist/*.AppImage

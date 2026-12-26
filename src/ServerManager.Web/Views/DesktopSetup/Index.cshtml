@@ -1,0 +1,42 @@
+@model ServerManager.Web.Controllers.DesktopSetupModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "İlk kurulum";
+    ViewData["Page"] = "login";
+}
+<div class="login-card">
+    <h1 class="login-title">Yönetici hesabı oluştur</h1>
+    <p class="login-lead">Sunucularınız ve ayarlarınız bu bilgisayarda saklanır. Panele giriş yapmak için bu hesabı kullanacaksınız.</p>
+    <form asp-action="Index" method="post" class="login-form" data-login-form>
+        <p class="alert-error" data-form-error hidden></p>
+        <div>
+            <label asp-for="Email" class="form-label login-label">E-posta</label>
+            <div class="login-input">
+                @Icons.Render("mail")
+                <input asp-for="Email" type="email" class="form-control" autocomplete="username" required />
+            </div>
+            <span asp-validation-for="Email" class="field-validation-error"></span>
+        </div>
+        <div>
+            <label asp-for="Password" class="form-label login-label">Parola</label>
+            <div class="login-input">
+                @Icons.Render("lock")
+                <input asp-for="Password" type="password" class="form-control" autocomplete="new-password" required />
+                <button type="button" class="login-reveal" aria-label="Parolayı göster" aria-pressed="false" data-reveal-password>
+                    @Icons.Render("eye")
+                </button>
+            </div>
+            <small>En az @ServerManager.Application.Validators.Users.UserPasswordRules.MinimumLength karakter, büyük ve küçük harf, rakam.</small>
+            <span asp-validation-for="Password" class="field-validation-error"></span>
+        </div>
+        <div>
+            <label asp-for="ConfirmPassword" class="form-label login-label">Parola tekrarı</label>
+            <div class="login-input">
+                @Icons.Render("lock")
+                <input asp-for="ConfirmPassword" type="password" class="form-control" autocomplete="new-password" required />
+            </div>
+            <span asp-validation-for="ConfirmPassword" class="field-validation-error"></span>
+        </div>
+        <button type="submit" class="btn-primary w-full">Hesabı oluştur @Icons.Render("arrow-right")</button>
+    </form>
+</div>
