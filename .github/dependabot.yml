@@ -23,6 +23,13 @@ updates:
     groups:
       frontend:
         patterns: ["*"]
+    ignore:
+      # Dosya editörü CodeMirror 5 API'sini kullanır; 6. sürümde copy-vendor.mjs'in kopyaladığı dosyalar yoktur.
+      - dependency-name: "codemirror"
+        update-types: ["version-update:semver-major"]
+      # wwwroot/lib altındaki sürüm 3.x'tir; 4'e geçiş elle ve denenerek yapılmalıdır.
+      - dependency-name: "jquery"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
