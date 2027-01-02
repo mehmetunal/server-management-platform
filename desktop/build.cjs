@@ -17,6 +17,20 @@ const output = path.resolve('server', rid);
 const web = '../src/ServerManager.Web';
 const icon = 'icon.png';
 
+// electron-builder 26.18 Windows'ta makensis'i makensis.cmd üzerinden çalıştırır; güncel cross-spawn bu yolda iç tırnakları
+// bozar ve kurulum dosyası üretilemez. Resmi düzeltmedeki gibi makensis.exe doğrudan çağrılır:
+// https://github.com/electron-userland/electron-builder/pull/10725 — bu düzeltmeyi içeren sürüme geçince silinebilir.
+if (process.platform === 'win32') {
+  const windows = require('app-builder-lib/out/toolsets/windows.js');
+  const original = windows.getMakeNsisPath;
+  windows.getMakeNsisPath = async (...args) => {
+    const makensis = await original(...args);
+    if (path.basename(makensis.path) !== 'makensis.cmd') return makensis;
+    const NSISDIR = path.join(path.dirname(makensis.path), 'windows');
+    return { path: path.join(NSISDIR, 'Bin', 'makensis.exe'), env: { NSISDIR } };
+  };
+}
+
 function publish() {
   fs.rmSync(output, { recursive: true, force: true });
   fs.copyFileSync(web + '/wwwroot/images/mag-mark.png', icon);
@@ -72,4 +86,8 @@ async function run() {
   });
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1; });
+run().catch(error => {
+  console.error(error);
+  // electron-builder'ın çıkış kancası kodu 0'a çevirir; hata CI'da başarılı görünmesin diye çıkışta yeniden ayarlanır.
+  process.on('exit', () => { process.exitCode = 1; });
+});
