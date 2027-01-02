@@ -11,7 +11,7 @@ Panel adresi kurulumunuza göredir. Yerel geliştirmede `http://localhost:5180` 
 1. E-posta ve parolayla giriş yapın.
 2. İki adımlı doğrulama açıksa authenticator kodunu girin. Telefonunuz yanınızda değilse **Kurtarma kodu kullan**.
 3. Hatalı denemelerde önce bekleme başlar: aynı hesap ve IP için üç denemeden sonra her yeni hatada bekleme süresi ikiye katlanır (en çok 5 dakika). 10 hatalı denemede hesap 15 dakika kilitlenir.
-4. Oturum, işlem yokken varsayılan olarak 60 dakika sonra düşer. Arka planda yenilenen listeler oturumu uzatmaz.
+4. Oturum, işlem yokken varsayılan olarak 60 dakika sonra düşer. Arka planda yenilenen listeler oturumu uzatmaz. Girişte **Beni hatırla** işaretlenirse oturum 7 gün sürer ve panel kullanıldıkça uzar; yalnızca kendi cihazınızda işaretleyin. Süreler `Auth:SessionTimeoutMinutes` ve `Auth:RememberMeDays` ile değişir (`0`, uzun oturumu kapatır).
 
 Pasif hesapla giriş yapılamaz: "Hesabınız pasif durumda. Yöneticinizle iletişime geçin."
 

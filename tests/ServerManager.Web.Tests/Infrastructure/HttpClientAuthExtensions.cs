@@ -21,7 +21,7 @@ public static partial class HttpClientAuthExtensions
 
     /// <summary>Giriş formunu tarayıcıdaki gibi (AJAX + antiforgery başlığı) gönderir.</summary>
     public static async Task<HttpResponseMessage> PostLoginAsync(
-        this HttpClient client, string email, string password, CancellationToken cancellationToken, string? antiforgeryToken = null)
+        this HttpClient client, string email, string password, CancellationToken cancellationToken, string? antiforgeryToken = null, bool rememberMe = false)
     {
         antiforgeryToken ??= await client.GetAntiforgeryTokenAsync("/Account/Login", cancellationToken);
 
@@ -30,7 +30,8 @@ public static partial class HttpClientAuthExtensions
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["Email"] = email,
-                ["Password"] = password
+                ["Password"] = password,
+                ["RememberMe"] = rememberMe ? "true" : "false"
             })
         };
         request.Headers.Add(AntiforgeryHeader, antiforgeryToken);

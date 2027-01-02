@@ -1,4 +1,9 @@
 using System.Net;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using ServerManager.Application.Authorization;
 using ServerManager.Web.Tests.Infrastructure;
 
@@ -83,5 +88,26 @@ public sealed class AuthenticationTests(ServerManagerWebFactory factory)
 
         Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, dashboard.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false, 60)]
+    [InlineData(true, 7 * 24 * 60)]
+    public async Task Remember_me_extends_the_session_only_when_selected(bool rememberMe, int expectedMinutes)
+    {
+        using var client = factory.CreateTestClient();
+
+        using var response = await client.PostLoginAsync(
+            ServerManagerWebFactory.AdminEmail, ServerManagerWebFactory.AdminPassword, TestContext.Current.CancellationToken, rememberMe: rememberMe);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var cookie = Assert.Single(SetCookieHeaderValue.ParseList(response.Headers.GetValues("Set-Cookie").ToList()), c => c.Name == "ServerManager.Auth");
+        Assert.Equal(rememberMe, cookie.Expires.HasValue);
+
+        // Asıl süre çerezin içindeki bilettedir; tarayıcıdaki son kullanma tarihi tek başına oturumu uzatmaz.
+        var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+        var ticket = options.TicketDataFormat.Unprotect(Uri.UnescapeDataString(cookie.Value.ToString()));
+        Assert.NotNull(ticket);
+        Assert.Equal(expectedMinutes, (ticket.Properties.ExpiresUtc!.Value - ticket.Properties.IssuedUtc!.Value).TotalMinutes);
     }
 }

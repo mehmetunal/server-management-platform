@@ -117,6 +117,20 @@ try
         options.ExpireTimeSpan = TimeSpan.FromMinutes(authCookieOptions.SessionTimeoutMinutes);
         options.SlidingExpiration = true;
 
+        // "Beni hatırla": kalıcı oturum daha uzun sürer. Yenilemede bilet kendi süresini korur; parola değişimi ve
+        // pasifleştirme SecurityStamp denetimiyle yine en geç bir dakikada oturumu düşürür.
+        options.Events.OnSigningIn = context =>
+        {
+            if (context.Properties.IsPersistent && authCookieOptions.RememberMeDays > 0)
+            {
+                var issued = context.Properties.IssuedUtc ?? DateTimeOffset.UtcNow;
+                context.Properties.ExpiresUtc = issued.AddDays(authCookieOptions.RememberMeDays);
+                context.CookieOptions.Expires = context.Properties.ExpiresUtc;
+            }
+
+            return Task.CompletedTask;
+        };
+
         // Arka plan yoklamaları (alarm zili) oturum zaman aşımını uzatmaz; kullanıcı işlem yapmazsa oturum yine düşer.
         options.Events.OnCheckSlidingExpiration = context =>
         {
